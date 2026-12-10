@@ -105,7 +105,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 @media(max-width:850px){.fields{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.fields .vehicle{grid-column:1}.fields .submit{grid-column:2/-1}}
 @media(max-width:650px){.fields{grid-template-columns:minmax(0,1fr) auto}.fields .submit,.fields .vehicle{grid-column:1/-1}}
 </style>
-<link rel="stylesheet" href="/dashboard.css">
+<link rel="stylesheet" href="/dashboard.css?v=trip-navigation">
 <script src="/leaflet.js"></script>
 <script src="/voice-guide.js?v=20261209-route-names"></script>
 <script src="/trip-brief.js?v=travel-tools"></script>
@@ -161,6 +161,14 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <div class="result-head"><h2 id="trip-title"></h2><div class="result-actions">
 <button type="button" id="save-trip">Save trip</button><button type="button" id="share-trip">Copy trip link</button><button type="button" id="open-brief">Trip brief</button><a id="navigation" target="_top" rel="noreferrer">Open in Google Maps</a>
 </div></div>
+<nav class="trip-sections" aria-label="Trip sections">
+<a href="#travel-intelligence">Overview</a>
+<a href="#map-heading" id="route-section-link">Route map</a>
+<a href="#trip-brief">Budget</a>
+<a href="#trip-weather">Weather</a>
+<a href="#nearby-places">Nearby places</a>
+<a href="#travel-ai">AI assistant</a>
+</nav>
 <p class="note" id="departure-summary"></p>
 <div class="metrics" id="metrics"></div>
 <p class="deadline-result" id="deadline-result" hidden></p>
@@ -478,6 +486,7 @@ function showScheduledPlan(data, travelMode) {
   document.querySelector('#departure-summary').hidden = true;
   document.querySelector('#deadline-result').hidden = true;
   document.querySelector('.route-map').hidden = true;
+  document.querySelector('#route-section-link').hidden = true;
   document.querySelector('#timeline-heading').textContent = 'Transit legs';
   document.querySelector('#schedule').replaceChildren(...stops.slice(1).map((stop,index) => {
     const row = node('article','','transit-leg');
@@ -1022,6 +1031,7 @@ function showPlan(data, departure, deadline) {
   departureSummary.hidden = false;
   departureSummary.textContent = 'Departure · ' + new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'}).format(departure);
   document.querySelector('.route-map').hidden = false;
+  document.querySelector('#route-section-link').hidden = false;
   document.querySelector('#timeline-heading').textContent = 'Timetable';
   document.querySelector('#estimate-note').textContent = 'Times are shown in your device time zone. Check opening hours and live traffic before leaving.';
   document.querySelector('#trip-title').textContent = stops[0].name + ' → ' + stops.at(-1).name;
@@ -1326,6 +1336,12 @@ async function plan(preferredPath = -1) {
     if (pending === request) submit.disabled = false;
   }
 }
+document.querySelectorAll('.trip-sections a').forEach(link => {
+  const section = document.getElementById(link.hash.slice(1));
+  if (section instanceof HTMLDetailsElement) {
+    link.addEventListener('click', () => { section.open = true; });
+  }
+});
 form.addEventListener('submit', event => {event.preventDefault(); plan();});
 document.querySelector('#swap').addEventListener('click', () => {[from.value,to.value] = [to.value,from.value];});
 document.querySelectorAll('[data-from]').forEach(button => button.addEventListener('click', () => {

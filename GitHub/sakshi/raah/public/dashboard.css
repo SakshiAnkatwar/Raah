@@ -347,3 +347,81 @@ header {
   .result-actions { width: 100%; }
   .budget-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.trip-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 16px 0 12px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--panel-shadow);
+}
+
+.trip-sections a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 41px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  color: #1b4b71;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.trip-sections a:hover,
+.trip-sections a:focus-visible {
+  background: #e9f5ff;
+}
+
+.trip-sections a:first-child {
+  background: #e6f4f3;
+  color: #145a58;
+}
+
+#trip-weather,
+#trip-brief,
+#travel-ai,
+#travel-intelligence,
+#nearby-places,
+#map-heading {
+  scroll-margin-top: 16px;
+}
+
+#results > .nearby-places {
+  border-radius: 16px;
+  border-inline-start: 3px solid #9bc5e3;
+  box-shadow: var(--panel-shadow);
+}
+
+#results > .nearby-places[open] {
+  border-inline-start-color: #31807e;
+}
+
+#travel-intelligence .metric {
+  background: linear-gradient(145deg, #fff 30%, #e5f4f3);
+  border-color: #d1e8e6;
+}
+
+#travel-intelligence .metric b { color: #165957; }
+
+@media (max-width: 540px) {
+  .trip-sections {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .trip-sections a {
+    min-height: 44px;
+    padding-inline: 4px;
+    text-align: center;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 360px) {
+  .trip-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
