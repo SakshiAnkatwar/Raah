@@ -44,3 +44,19 @@ The Python backend uses the standard library. Routing, maps and place details ne
 9. Test it in an incognito window before sharing it. Do not share localhost.
 
 Optional server voice audio is only available on hosts with FFmpeg and its flite filter.
+
+## Update the existing Raah service
+
+Apply updates to the repository connected to the existing service and push to its configured branch.
+The current Render service keeps its existing URL. Check its Deploys page for the new commit.
+The standard Python start command remains `python server.py`.
+
+Optional AI setup. Set `OPENAI_API_KEY` under **Environment** on that Render service.
+Keep the key in server environment variables. The key needs API access and available usage.
+You can optionally set `OPENAI_MODEL` to change the default `gpt-4.1-mini`.
+Until a key is configured, the AI panel shows an unavailable message and the standard timetable
+still works. Assistant and itinerary requests send trip context and entered preferences only on submission.
+
+Weather uses Open-Meteo with a short server cache. The trip link shares route inputs and
+recalculates the trip when opened. Browser saves stay on the device. Budget figures are estimates
+based on entered amounts. For a round trip, fuel uses twice the selected route distance.

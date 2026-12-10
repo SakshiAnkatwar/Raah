@@ -108,7 +108,8 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <link rel="stylesheet" href="/dashboard.css">
 <script src="/leaflet.js"></script>
 <script src="/voice-guide.js?v=20261209-route-names"></script>
-<script src="/trip-brief.js?v=total-budget"></script>
+<script src="/trip-brief.js?v=travel-tools"></script>
+<script src="/travel-tools.js?v=1"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -158,7 +159,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <p id="status" role="status" aria-live="polite"></p>
 <section id="results" aria-labelledby="trip-title" hidden>
 <div class="result-head"><h2 id="trip-title"></h2><div class="result-actions">
-<button type="button" id="save-trip">Save trip</button><button type="button" id="open-brief">Trip brief</button><a id="navigation" target="_top" rel="noreferrer">Open in Google Maps</a>
+<button type="button" id="save-trip">Save trip</button><button type="button" id="share-trip">Copy trip link</button><button type="button" id="open-brief">Trip brief</button><a id="navigation" target="_top" rel="noreferrer">Open in Google Maps</a>
 </div></div>
 <p class="note" id="departure-summary"></p>
 <div class="metrics" id="metrics"></div>
@@ -195,7 +196,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <p class="note" id="voice-audio-status" role="status"></p>
 </section>
 <details class="nearby-places" id="nearby-places" hidden>
-<summary>Food &amp; stays along this route</summary>
+<summary>Nearby restaurants, hotels &amp; hospitals</summary>
 <p class="note" id="nearby-status" role="status"></p>
 <button type="button" class="show-stop" id="nearby-retry" hidden>Try again</button>
 <div class="nearby-grid" id="nearby-list"></div>
@@ -226,9 +227,15 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <div class="budget-fields fuel-fields">
 <label>Mileage (km/L)<input id="budget-mileage" type="number" min="0.1" step="any" inputmode="decimal"></label>
 <label>Fuel price (₹/L)<input id="budget-price" type="number" min="0" step="any" inputmode="decimal"></label>
-<label>Tolls &amp; other costs (₹)<input id="budget-other" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Tolls &amp; parking (₹)<input id="budget-other" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Journey<select id="budget-journey"><option value="1">One way</option><option value="2">Round trip (same distance)</option></select></label>
 </div>
 </details>
+<div class="budget-fields budget-split-fields">
+<label>Accommodation (₹)<input id="budget-stay" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Meals &amp; activities (₹)<input id="budget-meals" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Contingency (%)<input id="budget-buffer" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+</div>
 <p id="budget-result" role="status" class="note"></p>
 <section id="budget-shares" class="budget-shares" aria-labelledby="budget-shares-title" hidden>
 <h3 id="budget-shares-title">Member contributions</h3>
@@ -243,6 +250,35 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 </div>
 <p class="note" id="brief-status" role="status"></p>
 </details>
+<details class="nearby-places" id="travel-intelligence" open>
+<summary>Travel Intelligence Dashboard</summary>
+<div class="metrics" aria-label="Trip insights"></div>
+</details>
+<details class="nearby-places" id="trip-weather">
+<summary>Destination weather</summary>
+<p class="note" id="weather-status" role="status"></p>
+<ul id="weather-forecast"></ul>
+<button type="button" class="show-stop" id="weather-refresh">Refresh weather</button>
+<p class="note">Forecast by <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
+</details>
+<details class="nearby-places" id="travel-ai">
+<summary>AI Travel Assistant &amp; itinerary</summary>
+<form id="travel-ai-form">
+<label>Question or itinerary preferences
+<textarea name="prompt" maxlength="500" rows="3" placeholder="Example: Plan a relaxed food and heritage trip"></textarea>
+</label>
+<label>Itinerary days <input name="days" type="number" min="1" max="7" value="2" required></label>
+<p class="note">Your trip summary and message are sent to the AI service when you submit.</p>
+<div class="map-controls">
+<button type="submit" value="assistant">Ask AI</button>
+<button type="submit" value="itinerary">Generate itinerary</button>
+</div>
+</form>
+<p class="note" id="travel-ai-status" role="status"></p>
+<div id="travel-ai-answer" hidden></div>
+</details>
+<p class="note" id="share-status" role="status"></p>
+<input id="share-url" aria-label="Trip link" readonly hidden>
 <p class="note" id="summary"></p>
 <p class="note" id="estimate-note">Departure uses your device time when you plan the trip. Check opening hours and live traffic before leaving.</p>
 </section>
@@ -284,11 +320,12 @@ async function requestJson(url, fallback, signal) {
   let response;
   let data;
   try {
-    response = await fetch(url,{signal});
+    response = await fetch(url,{signal:AbortSignal.any([...(signal ? [signal] : []),AbortSignal.timeout(55_000)])});
     if (!response.headers.get('content-type')?.includes('application/json')) throw new Error();
     data = await response.json();
   } catch (error) {
     if (error.name === 'AbortError') throw error;
+    if (error.name === 'TimeoutError') throw new Error('This request took too long. Please try again.');
     throw new Error(fallback);
   }
   if (!response.ok) throw new Error(typeof data?.error === 'string' ? data.error : fallback);
@@ -298,7 +335,8 @@ function duration(minutes) {
   const hours = Math.floor(minutes / 60);
   return (hours ? hours + 'h ' : '') + minutes % 60 + 'm';
 }
-const tripBrief = createTripBrief(duration);
+const travelTools = createTravelTools({duration,requestJson,node});
+const tripBrief = createTripBrief(duration,travelTools.setBudget);
 const localTime = new Intl.DateTimeFormat('en-IN', {hour:'numeric', minute:'2-digit'});
 const localDate = new Intl.DateTimeFormat('en-IN', {day:'numeric', month:'short'});
 function clock(time, departure) {
@@ -426,7 +464,7 @@ function directions(from, to, mapMode) {
   return new URLSearchParams({api:'1',origin:coordinate(from),destination:coordinate(to),travelmode:mapMode});
 }
 function showScheduledPlan(data, travelMode) {
-  setNearbyRoute(undefined);
+  setNearbyRoute(data);
   setCityDestination(data.stops.at(-1));
   const {stops} = data;
   document.querySelector('#trip-title').textContent = stops[0].name + ' → ' + stops.at(-1).name;
@@ -596,7 +634,7 @@ citySearch.addEventListener('input',() => {
 });
 
 function setNearbyRoute(data) {
-  if (nearbyRoute?.geometry === data?.geometry) return;
+  if (nearbyRoute === data) return;
   nearbyRequest?.abort();
   nearbyRequest = undefined;
   nearbyRoute = data;
@@ -667,24 +705,29 @@ function addNearbyStop(place, coordinates, status = nearbyStatus) {
 async function loadNearbyPlaces() {
   if (!nearbyRoute || nearbyLoaded || nearbyRequest) return;
   const geometry = nearbyRoute.geometry;
-  const coordinates = geometry.type === 'MultiLineString' ? geometry.coordinates.flat() : geometry.coordinates;
-  if (coordinates.length < 2) return;
-  const samples = nearbySamples(coordinates,nearbyRoute.stops);
+  const coordinates = geometry?.type === 'MultiLineString' ? geometry.coordinates.flat() : geometry?.coordinates;
+  const destination = nearbyRoute.stops.at(-1);
+  const hasRoute = coordinates?.length >= 2;
+  const samples = hasRoute ? nearbySamples(coordinates,nearbyRoute.stops,4) : [];
+  samples.push(destination.point.map(value => Number(value.toFixed(4))));
+  if (hasRoute) samples.push(nearbyRoute.stops[0].point.map(value => Number(value.toFixed(4))));
+  const probes = [...new Map(samples.map(point => [point.join(','),point])).values()];
   const request = new AbortController();
   nearbyRequest = request;
   nearbyRetry.hidden = true;
-  nearbyStatus.textContent = 'Looking for restaurants and stays along this path…';
+  nearbyStatus.textContent = 'Looking for restaurants, stays and hospitals along this path…';
   try {
-    const query = new URLSearchParams({points:JSON.stringify(samples)});
+    const query = new URLSearchParams({points:JSON.stringify(probes)});
     const data = await requestJson('/api/amenities?' + query,'Nearby listings are temporarily unavailable.',request.signal);
     if (nearbyRequest !== request) return;
     nearbyLoaded = true;
-    nearbyStatus.textContent = 'Based on mapped listings near sampled sections of the route. Check hours and availability with the business.';
-    nearbyList.replaceChildren(...[['food','Restaurants & cafés'],['stay','Hotels & stays']].map(([group,title]) => {
+    nearbyStatus.textContent = (hasRoute ? 'Listings near sampled sections of the route.' : 'Listings near the destination.') +
+      ' Check hours and availability directly.';
+    nearbyList.replaceChildren(...[['food','Restaurants & cafés'],['stay','Hotels & stays'],['health','Hospitals']].map(([group,title]) => {
       const section = node('section','');
       section.append(node('h4',title));
       const places = data.places.filter(place => place.group === group)
-        .sort((a,b) => closestRouteIndex(coordinates,a.point) - closestRouteIndex(coordinates,b.point));
+        .sort((a,b) => hasRoute ? closestRouteIndex(coordinates,a.point) - closestRouteIndex(coordinates,b.point) : 0);
       if (!places.length) section.append(node('p','No nearby listings found in the sections checked.','note'));
       for (const place of places) {
         const row = node('article','','nearby-card');
@@ -695,13 +738,14 @@ async function loadNearbyPlaces() {
         const add = node('button','Add as stop','show-stop');
         add.type = 'button';
         add.addEventListener('click',() => addNearbyStop(place,coordinates));
-        if (routeMap) {
+        if (hasRoute && routeMap) {
           const show = node('button','Show on map','show-stop');
           show.type = 'button';
           show.addEventListener('click',() => showPlaceMarker(place));
           actions.append(show);
         }
-        actions.append(add,mapLink);
+        if (hasRoute) actions.append(add);
+        actions.append(mapLink);
         row.append(node('strong',place.name),node('p',place.type + (place.cuisine ? ' · ' + place.cuisine : '')),actions);
         section.append(row);
       }
@@ -795,10 +839,7 @@ async function loadPaths(preferredPath = -1) {
   if (!data.custom) query.set('corridors','1');
   try {
     const fetchPaths = () => requestJson('/api/paths?' + query,'Could not load alternate paths. Please try again.',request.signal);
-    const result = await fetchPaths().catch(error => {
-      if (request.signal.aborted) throw error;
-      return fetchPaths();
-    });
+    const result = await fetchPaths();
     if (pathRequest !== request) return;
     alternatePaths = result.paths;
     if (!alternatePaths.length) {
@@ -807,6 +848,11 @@ async function loadPaths(preferredPath = -1) {
     }
     const original = {km:data.km, drive:data.drive,label:data.corridor};
     const paths = [original,...alternatePaths];
+    const times = paths.map(option => option.drive ?? option.legs.reduce((sum,leg) => sum + leg.minutes,0));
+    const fastest = Math.min(...times);
+    const shortest = Math.min(...paths.map(option => option.km));
+    const scores = paths.map((option,index) => times[index] / Math.max(1,fastest) + option.km / Math.max(1,shortest));
+    const balanced = scores.indexOf(Math.min(...scores));
     pathChoices.replaceChildren(...paths.map((option,index) => {
       const label = option.label || (index ? 'Path ' + (index + 1) : 'Original path');
       const minutes = option.drive ?? option.legs.reduce((sum,leg) => sum + leg.minutes,0);
@@ -818,6 +864,9 @@ async function loadPaths(preferredPath = -1) {
       swatch.style.setProperty('--route-color',pathColors[index]);
       heading.append(swatch,label);
       button.append(heading,node('span',option.km + ' km · ' + duration(minutes)));
+      const recommendations = [minutes === fastest && 'Fastest drive', option.km === shortest && 'Shortest distance',
+        index === balanced && 'Best balance'].filter(Boolean);
+      if (recommendations.length) button.append(node('span',recommendations.join(' · '),'route-recommendation'));
       if (index) {
         button.append(node('span',routeDifference(minutes - original.drive,'min') + ' · ' +
           routeDifference(option.km - original.km,'km'),'route-delta'));
@@ -962,6 +1011,7 @@ function showMap(geometry, stops) {
   routeMap.fitBounds(routeBounds,{padding:[28,28],maxZoom:16});
 }
 function showPlan(data, departure, deadline) {
+  travelTools.setPlan(data,alternatePaths.length);
   const stops = data.stops;
   const travelMode = travelModes[data.travelMode];
   if (data.scheduled) return showScheduledPlan(data, travelMode);
@@ -1086,13 +1136,66 @@ function openTrip(trip, selectedPath = -1, restore = false) {
   refreshStopEditor();
   customStops.checked = !restore || trip.custom !== false;
   tripOptions.open = customStops.checked || Boolean(trip.departure || trip.deadline);
-  if (restore && trip.style) form.elements.mode.value = trip.style;
+  form.elements.mode.value = trip.style || 'balanced';
   updateOptions();
   plan(selectedPath);
 }
+function validTrip(trip) {
+  const validPlace = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 140;
+  const validDate = value => value == null || value === '' ||
+    (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && Number.isFinite(Date.parse(value)));
+  return trip && validPlace(trip.pickup) && validPlace(trip.destination) && Object.hasOwn(travelModes,trip.mode) &&
+    validDate(trip.departure) && validDate(trip.deadline) &&
+    [undefined,null,'balanced','explore'].includes(trip.style) &&
+    (trip.custom === undefined || typeof trip.custom === 'boolean') &&
+    (trip.path === undefined || (Number.isInteger(trip.path) && trip.path >= -1 && trip.path <= 10)) &&
+    Array.isArray(trip.stops) && trip.stops.length <= 8 &&
+    trip.stops.every(stop => Array.isArray(stop) && stop.length === 2 && validPlace(stop[0]) &&
+      Number.isInteger(stop[1]) && stop[1] >= 0 && stop[1] <= 720);
+}
+function tripForCurrentPath() {
+  return alternatePaths[chosenPath]?.directCorridor ? {...lastTrip,custom:true,
+    stops:lastPlan.stops.slice(1,-1).map(stop => [stop.input ?? stop.name,stop.visit])} : lastTrip;
+}
+function sharedTripFromUrl() {
+  const hash = location.hash;
+  if (!hash.startsWith('#trip=')) return null;
+  try {
+    if (hash.length > 16000) throw new Error();
+    const {trip,path} = JSON.parse(decodeURIComponent(hash.slice(6)));
+    if (!validTrip(trip) || !Number.isInteger(path) || path < -1 || path > 10) throw new Error();
+    return {trip,path};
+  } catch {
+    statusLine.textContent = 'This trip link is invalid. Enter a new trip to continue.';
+    return null;
+  }
+}
+document.querySelector('#share-trip').addEventListener('click', async () => {
+  if (!lastTrip) return;
+  const trip = tripForCurrentPath();
+  const status = document.querySelector('#share-status');
+  const field = document.querySelector('#share-url');
+  if (!validTrip(trip)) {
+    status.textContent = 'This trip has details that cannot be shared as a link. Use Copy itinerary in Trip brief.';
+    return;
+  }
+  const path = trip === lastTrip ? chosenPath : -1;
+  const url = new URL(location.href);
+  url.hash = 'trip=' + encodeURIComponent(JSON.stringify({trip,path}));
+  try {
+    await navigator.clipboard.writeText(url.href);
+    status.textContent = 'Trip link copied. Anyone with it can open these route details.';
+  } catch {
+    field.value = url.href;
+    field.hidden = false;
+    field.focus();
+    field.select();
+    status.textContent = 'Copy the selected link to share these route details.';
+  }
+});
 function readSavedTrips() {
   const trips = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
-  return Array.isArray(trips) ? trips : [];
+  return Array.isArray(trips) ? trips.filter(validTrip) : [];
 }
 function renderSavedTrips() {
   let trips;
@@ -1114,7 +1217,7 @@ function renderSavedTrips() {
     open.setAttribute('aria-label','Open ' + title);
     remove.setAttribute('aria-label','Remove ' + title);
     info.append(node('strong',title),node('p',travelModes[trip.mode].label + ' · ' + trip.stops.length + ' stops'));
-    open.addEventListener('click',() => openTrip(trip));
+    open.addEventListener('click',() => openTrip(trip,trip.path ?? -1,Boolean(trip.style)));
     remove.addEventListener('click', () => {
       try {
         localStorage.setItem(storageKey,JSON.stringify(trips.filter((_,i) => i !== index)));
@@ -1135,8 +1238,8 @@ document.querySelector('#save-trip').addEventListener('click', () => {
   savedTrips.open = true;
   try {
     const trips = readSavedTrips();
-    const tripToSave = alternatePaths[chosenPath]?.directCorridor ? {...lastTrip,custom:true,
-      stops:lastPlan.stops.slice(1,-1).map(stop => [stop.input ?? stop.name,stop.visit])} : lastTrip;
+    const trip = tripForCurrentPath();
+    const tripToSave = {...trip,path:trip === lastTrip ? chosenPath : -1};
     const previous = trips.filter(trip => JSON.stringify(trip) !== JSON.stringify(tripToSave));
     localStorage.setItem(storageKey,JSON.stringify([tripToSave,...previous]));
     renderSavedTrips();
@@ -1148,6 +1251,8 @@ document.querySelector('#save-trip').addEventListener('click', () => {
 async function plan(preferredPath = -1) {
   const now = new Date();
   pending?.abort();
+  document.querySelector('#share-url').hidden = true;
+  document.querySelector('#share-status').textContent = '';
   resetMapControls();
   results.hidden = true;
   tripLink.hidden = true;
@@ -1235,9 +1340,12 @@ document.querySelectorAll('[data-from]').forEach(button => button.addEventListen
 updateOptions();
 renderSavedTrips();
 const previousTrip = history.state?.raahTrip;
-if (previousTrip && performance.getEntriesByType('navigation')[0]?.type === 'back_forward') {
+const sharedTrip = sharedTripFromUrl();
+if (sharedTrip) {
+  openTrip(sharedTrip.trip,sharedTrip.path,true);
+} else if (previousTrip && validTrip(previousTrip.trip) && performance.getEntriesByType('navigation')[0]?.type === 'back_forward') {
   openTrip(previousTrip.trip,previousTrip.selectedPath,true);
-} else {
+} else if (!location.hash.startsWith('#trip=')) {
   plan();
 }
 </script>

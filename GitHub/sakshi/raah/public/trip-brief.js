@@ -1,4 +1,4 @@
-function createTripBrief(duration) {
+function createTripBrief(duration, onBudget) {
   const panel = document.querySelector('#trip-brief');
   const budgetPanel = document.querySelector('#brief-budget');
   const fuelEstimate = document.querySelector('#fuel-estimate');
@@ -10,6 +10,9 @@ function createTripBrief(duration) {
   const mileageInput = document.querySelector('#budget-mileage');
   const priceInput = document.querySelector('#budget-price');
   const otherInput = document.querySelector('#budget-other');
+  const journeyInput = document.querySelector('#budget-journey');
+  const expenses = ['budget-stay','budget-meals','budget-buffer'].map(id => document.getElementById(id));
+  const [stayInput, mealsInput, bufferInput] = expenses;
   const peopleInput = document.querySelector('#budget-people');
   const totalInput = document.querySelector('#budget-total');
   const money = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2});
@@ -25,23 +28,32 @@ function createTripBrief(duration) {
       return '';
     }
     const budgetEntered = Boolean(totalInput.value);
-    let total;
-    let fuelDetails = '';
-    if (budgetEntered) {
-      total = totalInput.valueAsNumber;
-    } else if (!fuelEstimate.hidden && mileageInput.value && priceInput.value) {
-      if ([mileageInput,priceInput,otherInput].some(input => !input.validity.valid)) {
-        budgetStatus.textContent = 'Enter valid mileage and prices.';
-        return '';
-      }
-      const litres = data.km / mileageInput.valueAsNumber;
-      const fuel = litres * priceInput.valueAsNumber;
-      total = fuel + (otherInput.value ? otherInput.valueAsNumber : 0);
-      fuelDetails = litres.toFixed(1) + ' L · ' + money.format(fuel) + ' estimated fuel · ';
-    } else {
-      budgetStatus.textContent = fuelEstimate.hidden ? 'Enter your total budget and number of travellers.' :
-        'Enter your total budget, or estimate it from mileage and fuel price.';
+    const fuelAvailable = !fuelEstimate.hidden;
+    const fuelRequested = fuelAvailable && Boolean(mileageInput.value || priceInput.value);
+    const extras = [...expenses, ...(fuelAvailable ? [otherInput] : [])];
+    if (extras.some(input => !input.validity.valid) ||
+        (fuelRequested && [mileageInput,priceInput].some(input => !input.value || !input.validity.valid))) {
+      budgetStatus.textContent = 'Enter valid costs, mileage and fuel price.';
       return '';
+    }
+    const cost = input => input.valueAsNumber || 0;
+    const litres = fuelRequested ? data.km * Number(journeyInput.value) / mileageInput.valueAsNumber : 0;
+    const fuel = litres * cost(priceInput);
+    const estimates = fuel + (fuelAvailable ? cost(otherInput) : 0) + cost(stayInput) + cost(mealsInput);
+    const contingency = estimates * cost(bufferInput) / 100;
+    const hasEstimate = fuelRequested || extras.some(input => input !== bufferInput && input.value !== '');
+    if (!budgetEntered && !hasEstimate) {
+      budgetStatus.textContent = 'Enter a total budget or add trip expenses to calculate an estimate.';
+      return '';
+    }
+    const estimate = estimates + contingency;
+    const total = hasEstimate ? estimate : cost(totalInput);
+    const details = [];
+    if (fuelRequested) details.push(litres.toFixed(1) + ' L fuel · ' + money.format(fuel));
+    if (contingency) details.push(money.format(contingency) + ' contingency');
+    if (hasEstimate && budgetEntered) {
+      const gap = cost(totalInput) - estimate;
+      details.push(money.format(Math.abs(gap)) + (gap >= 0 ? ' under budget' : ' over budget'));
     }
     const people = peopleInput.valueAsNumber;
     const paise = Math.round(total * 100);
@@ -49,7 +61,9 @@ function createTripBrief(duration) {
       budgetStatus.textContent = 'Enter a smaller budget and traveller count.';
       return '';
     }
-    budgetStatus.textContent = fuelDetails + money.format(paise / 100) + (budgetEntered ? ' total budget' : ' estimated total');
+    details.unshift(money.format(paise / 100) + (hasEstimate ? ' estimated total' : ' total budget'));
+    budgetStatus.textContent = details.join(' · ');
+    onBudget(money.format(paise / (100 * people)));
 
     const base = Math.floor(paise / people);
     const remainder = paise % people;
@@ -107,6 +121,7 @@ function createTripBrief(duration) {
       lines.push('', 'Trip times are estimates.');
     }
     const budget = showBudget(data);
+    if (!budget) onBudget('');
     if (budget) lines.push('',budget);
     text.value = lines.join('\n');
   }

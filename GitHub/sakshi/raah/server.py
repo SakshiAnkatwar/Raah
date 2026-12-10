@@ -12,6 +12,7 @@ from threading import BoundedSemaphore, Lock
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit, parse_qs
 from urllib.request import Request, urlopen
+from travel_tools import current_weather, travel_ai
 from heritage import HERITAGE, HERITAGE_BY_NAME, REGIONAL_DETOURS, heritage_name
 
 PUBLIC = Path(__file__).resolve().parent / "public"
@@ -748,7 +749,8 @@ def route_amenities(raw_points):
                 not -180 <= point[0] <= 180 or not -90 <= point[1] <= 90):
             raise ValueError("Choose a route with valid map coordinates.")
 
-    terms = ('["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]',
+    terms = ('["amenity"="hospital"]["name"]',
+             '["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]',
              '["tourism"~"^(hotel|guest_house|hostel|motel|resort)$"]["name"]')
     statements = []
     for term in terms:
@@ -781,7 +783,7 @@ def route_amenities(raw_points):
         name = tags.get("name", "").strip()
         amenity = tags.get("amenity")
         tourism = tags.get("tourism")
-        kind = amenity if amenity in restaurants else tourism if tourism in stays else None
+        kind = amenity if amenity in restaurants or amenity == "hospital" else tourism if tourism in stays else None
         key = (item["type"], item["id"])
         if not name or not kind or key in known:
             continue
@@ -792,7 +794,7 @@ def route_amenities(raw_points):
         gap, nearby = min((distance(point, probe), index) for index, probe in enumerate(points))
         if gap > 2.4:
             continue
-        group = "food" if kind in restaurants else "stay"
+        group = "health" if kind == "hospital" else "food" if kind in restaurants else "stay"
         buckets.setdefault((group, nearby), []).append((gap, {
             "name": name, "point": point, "type": kind.replace("_", " "), "group": group,
             "cuisine": tags.get("cuisine", "").replace(";", ", "),
@@ -850,7 +852,21 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/voice":
+        path = urlsplit(self.path).path
+        if path == "/api/travel-ai":
+            try:
+                size = int(self.headers.get("Content-Length", 0))
+                if not 1 <= size <= 24000 or self.headers.get_content_type() != "application/json":
+                    raise ValueError("Send a valid travel request.")
+                status, data = travel_ai(json.loads(self.rfile.read(size)))
+            except json.JSONDecodeError:
+                status, data = 400, {"error": "Send a valid travel request."}
+            except ValueError as error:
+                status, data = 400, {"error": str(error)}
+            except (OSError, KeyError):
+                status, data = 502, {"error": "The AI service is temporarily unavailable. Please retry."}
+            return self.send_json(status, data)
+        if path != "/api/voice":
             return self.send_json(404, {"error": "Not found."})
         try:
             length = int(self.headers.get("Content-Length", 0))
@@ -886,6 +902,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
+        if parsed.path == "/api/weather":
+            point = parse_qs(parsed.query).get("point", [""])[0]
+            try:
+                if not point or len(point) > 100:
+                    raise ValueError("Choose a mapped destination.")
+                return self.send_json(200, current_weather(point))
+            except ValueError:
+                return self.send_json(400, {"error": "Choose a destination with valid coordinates."})
+            except (OSError, KeyError):
+                return self.send_json(502, {"error": "Weather is temporarily unavailable. Please retry."})
         if parsed.path == "/api/heritage":
             params = parse_qs(parsed.query)
             if "q" in params:

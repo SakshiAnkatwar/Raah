@@ -275,3 +275,75 @@ header {
 @media(max-width:650px) {
   .budget-fields {grid-template-columns: repeat(2,minmax(0,1fr))}
 }
+
+#travel-intelligence .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  margin: 12px 0 0;
+}
+
+#travel-ai-form {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin: 12px 0 0;
+}
+
+#travel-ai-form textarea {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  font: inherit;
+  color: inherit;
+  background: #f5faff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+#travel-ai-form input[type=number] {
+  display: block;
+  max-width: 110px;
+}
+
+#travel-ai-form .note,
+#travel-ai-form .map-controls {
+  margin: 0;
+}
+
+#travel-ai-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: var(--paper);
+  border-radius: 8px;
+}
+
+#share-trip,
+#budget-journey {
+  padding: 6px 10px;
+  color: var(--accent);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+}
+
+#budget-journey {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+}
+
+.route-recommendation {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .result-actions button,
+  #travel-ai-form .map-controls button { min-height: 44px; }
+  .result-actions { width: 100%; }
+  .budget-fields { grid-template-columns: minmax(0, 1fr); }
+}
