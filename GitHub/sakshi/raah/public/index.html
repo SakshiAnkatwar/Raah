@@ -909,6 +909,23 @@ function showMap(geometry, stops) {
     });
     tiles.on('loading',() => {tileStatus.hidden = true;});
     tiles.on('tileerror',() => {tileStatus.hidden = false;});
+       tiles.once('tileerror', () => {
+      routeMap.removeLayer(tiles);
+
+      const fallback = L.tileLayer(
+        'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+        {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        }
+      );
+
+      fallback.once('tileload', () => {
+        tileStatus.hidden = true;
+      });
+      fallback.addTo(routeMap);
+    });
+
     tiles.addTo(routeMap);
     routeLayers = L.layerGroup().addTo(routeMap);
   }
