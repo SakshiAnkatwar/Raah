@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raah · Road trip planner</title>
+<style>
+:root{color-scheme:light;--ink:#142c43;--muted:#4b6377;--paper:#f2f8fc;--line:#d4e5f0;--accent:#155587;--sky-soft:#d9efff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}button,input{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}a{color:var(--accent)}:focus-visible{outline:3px solid #256fa6;outline-offset:3px}
+.wrap{width:min(1030px,calc(100% - 40px));margin:auto}header{border-bottom:1px solid var(--line)}header .wrap{min-height:74px;display:flex;align-items:center;justify-content:space-between}.jump{font-size:14px;text-decoration:none}
+.intro{padding:57px 0 28px}.intro h1{font:normal clamp(47px,8vw,84px)/.98 Georgia,serif;letter-spacing:-.068em;margin:0 0 19px;max-width:790px}.intro p{color:var(--muted);margin:0;max-width:570px}
+form{margin:0 0 19px;background:#ffffff;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 5px 18px #1c557215}.fields{display:grid;grid-template-columns:1fr auto 1fr auto;gap:12px;align-items:end}label,legend{font-size:14px;font-weight:650}input{width:100%;padding:11px 13px;margin-top:6px;background:#f5faff;border:1px solid var(--line);border-radius:9px;color:var(--ink)}.swap,.submit{height:49px;border-radius:9px;padding:0 15px;border:1px solid var(--line)}.swap{background:var(--paper);color:var(--ink)}.submit{background:var(--accent);color:white;border-color:var(--accent);font-weight:650}.submit:disabled{opacity:.65}
+.options{margin:15px 0 0;padding:0;border:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.options legend{float:left;margin:5px 12px 2px 0}.options label{cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);padding:5px 11px;border-radius:20px;font-size:13px}.options input{width:auto;margin:0;accent-color:var(--accent)}.options label:has(input:checked){background:var(--sky-soft);border-color:#a7cfea}
+.preferences{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}.deadline{margin-top:15px}.deadline label{display:block}.deadline span{font-weight:400;color:var(--muted)}.deadline input{width:auto;max-width:100%}.deadline-result{padding:10px 14px;background:#ffffff;border:1px solid var(--line);border-radius:9px;font-size:14px}
+.samples{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.samples button{border:1px solid var(--line);background:transparent;padding:4px 10px;border-radius:20px;color:var(--accent)}.samples button:hover,.swap:hover{background:var(--sky-soft)}
+#status{color:var(--muted);min-height:26px;margin:14px 0}#status.error{color:#9a321b}
+#results{margin:0 0 52px}.result-head{display:flex;justify-content:space-between;gap:15px;align-items:end;margin-bottom:17px}.result-head h2{font:normal clamp(29px,5vw,45px)/1.08 Georgia,serif;letter-spacing:-.045em;margin:0}.result-head a{font-size:14px;white-space:nowrap}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #c5dff1;background:var(--sky-soft);border-radius:14px;padding:13px 0;margin:0 0 17px}.metric{padding:2px 16px}.metric+.metric{border-left:1px solid #bed9ed}.metric b,.metric span{display:block}.metric b{font-size:21px}.metric span{color:#47647b;font-size:12px}.schedule{border:1px solid var(--line);border-radius:14px;background:#ffffff;overflow:hidden}.stop{padding:14px 20px;display:grid;grid-template-columns:91px 1fr auto;align-items:start;gap:15px}.stop+.stop{border-top:1px solid var(--line)}.stop time{color:var(--accent);font-weight:700;font-size:14px}.stop h3{font-size:16px;margin:0}.stop p{margin:2px 0 0;font-size:13px;color:var(--muted)}.visit{font-size:13px;color:var(--accent);text-align:right}.note{font-size:13px;color:var(--muted);margin:12px 0}.note a{color:inherit}footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding:16px 0}
+@media(max-width:650px){.wrap{width:calc(100% - 30px)}.intro{padding-top:40px}.fields{grid-template-columns:1fr auto}.fields label{grid-column:1}.swap{grid-row:1;grid-column:2}.submit{grid-column:1/-1}.metrics{grid-template-columns:repeat(2,1fr);gap:10px}.metric:nth-child(3){border-left:0}.result-head{align-items:start;flex-direction:column}.stop{grid-template-columns:70px 1fr;gap:5px 9px;padding:12px}.visit{grid-column:2;text-align:left}}
+</style>
+<style>
+.place-details{margin-top:9px;font-size:13px;color:var(--muted)}.place-details summary{cursor:pointer;color:var(--accent);font-weight:650;width:fit-content}.place-details p{max-width:60ch;margin:6px 0}.place-links{display:flex;flex-wrap:wrap;gap:6px 14px}
+</style>
+<link rel="stylesheet" href="/leaflet.css">
+<style>
+.vehicle{margin-top:15px}.vehicle label{display:block}.vehicle select{font:inherit;color:var(--ink);background:#f5faff;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:6px;min-width:130px}
+.route-map{margin:0 0 17px}.route-map h3{margin:0 0 8px;font-size:16px}.map-canvas{height:clamp(270px,45vw,420px);border:1px solid var(--line);border-radius:14px;background:#e3edf6;z-index:0}
+.map-stop{display:grid;place-items:center;background:var(--accent);color:white;border:2px solid white;border-radius:50%;font-size:13px;font-weight:700;box-shadow:0 1px 5px #0005}.map-stop.endpoint{background:#153d60}
+.show-stop{padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;font-size:13px}
+.route-editor{border-top:1px solid var(--line);margin-top:17px;padding-top:14px}.route-editor input[type=checkbox]{width:auto;margin:0 6px 0 0;accent-color:var(--accent)}.stop-edit{display:grid;grid-template-columns:minmax(0,1fr) 105px auto;gap:8px;align-items:end;margin:8px 0}.stop-edit label{font-size:13px}.edit-actions{display:flex;gap:4px}.edit-actions button,#add-stop{border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);padding:8px}.edit-actions button:disabled{opacity:.4;cursor:default}.transit-leg{padding:12px 16px;border-bottom:1px solid var(--line)}.transit-leg:last-child{border-bottom:0}.transit-leg h3{margin:0;font-size:16px}.transit-leg p{margin:3px 0;color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+.map-controls,.path-choices{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.map-controls button,.path-choices button{background:#ffffff;color:var(--accent);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px}.path-choices button[aria-pressed=true],.map-controls button[aria-pressed=true]{border-color:var(--accent);background:var(--sky-soft)}.map-canvas.is-pinning{cursor:crosshair}
+.saved-trips{margin:16px 0;padding:9px 13px;border:1px solid var(--line);border-radius:10px}.saved-trips summary{cursor:pointer;font-weight:650;color:var(--accent);width:fit-content}.saved-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.saved-row:first-child{margin-top:8px}.saved-row p{margin:0;color:var(--muted);font-size:13px}.saved-actions,.result-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.saved-actions button,#save-trip{border:1px solid var(--line);border-radius:7px;padding:6px 10px;background:#ffffff;color:var(--accent);font-size:14px}.result-actions a{white-space:normal}
+@media(max-width:540px){.stop-edit{grid-template-columns:minmax(0,1fr) 105px}.edit-actions{grid-column:1/-1}}
+.wrap{width:min(1180px,calc(100% - 48px))}
+body{background:#eff7fd}
+header{background:linear-gradient(95deg,#f3faff,#fff 52%)}
+@font-face{font-family:"Instrument Serif";src:url("/fonts/instrument-serif.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url("/fonts/instrument-serif-italic.woff2") format("woff2");font-style:italic;font-weight:400;font-display:swap}
+.brand{display:inline-flex;align-items:center;gap:11px;color:#123757}
+.brand-name{font:400 clamp(39px,5vw,53px)/.92 "Instrument Serif",Georgia,serif;letter-spacing:-.045em}
+.brand-dot{color:#2783bc}
+.brand-mark{flex:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid #aed8f2;border-radius:13px;background:linear-gradient(145deg,#effaff,#aedcfa);box-shadow:0 3px 9px #1555871a,inset 0 1px #ffffffa0}
+.brand-trail{position:relative;display:block;width:23px;border-top:2px dashed #216ea2;transform:rotate(-33deg)}
+.brand-trail::before,.brand-trail::after{content:"";position:absolute;top:-4px;width:6px;height:6px;border-radius:50%;background:#155587}
+.brand-trail::before{left:-2px}.brand-trail::after{right:-2px;background:#fff;box-shadow:0 0 0 1.5px #155587}
+.site-nav{display:flex;align-items:center;gap:clamp(10px,2vw,22px)}
+.site-nav a{font-size:13px;white-space:nowrap}
+@media(max-width:420px){.site-nav{gap:8px}.site-nav a{font-size:12px}}
+.intro{position:relative;isolation:isolate;overflow:hidden;margin:24px 0 20px;padding:clamp(32px,5.2vw,66px);border-radius:24px;background:radial-gradient(ellipse at 9% 0%,#f1faff 0,transparent 58%),linear-gradient(120deg,#daefff,#a8daf8 64%,#80c5ee);color:#123757;box-shadow:0 10px 28px #2374a51a}
+.intro h1{max-width:76%;font:400 clamp(48px,6.9vw,90px)/.94 "Instrument Serif",Georgia,serif;letter-spacing:-.035em;margin:0 0 22px}
+.intro h1 .headline-setup{display:block;font-size:.72em;text-wrap:balance}
+.intro h1 em{display:block;margin-top:9px;color:#175a91;font-weight:400;text-wrap:balance}
+.headline-accent{white-space:nowrap;text-decoration:underline;text-decoration-color:#2583bf;text-decoration-thickness:.045em;text-underline-offset:.14em}
+.intro p{color:#254b67;max-width:42ch;font-size:clamp(14px,1.55vw,16px)}
+.hero-route{position:absolute;z-index:-1;inset:0 0 0 auto;width:39%;pointer-events:none;overflow:hidden;background:repeating-radial-gradient(ellipse at 86% 48%,transparent 0 17px,#2375ae25 18px 19px,transparent 20px 29px);mask-image:linear-gradient(90deg,transparent,#000 28%)}
+.hero-arc{position:absolute;top:38%;right:13%;width:67%;height:39%;border:2px dashed #2375aeb0;border-bottom:0;border-radius:50% 50% 0 0/100% 100% 0 0;transform:rotate(-24deg)}
+.hero-arc::before,.hero-arc::after{content:"";position:absolute;bottom:-5px;width:12px;height:12px;border-radius:50%;background:#ffffff;box-shadow:0 0 0 5px #ffffff70}
+.hero-arc::before{left:-7px}.hero-arc::after{right:-7px;background:#1c5982;box-shadow:0 0 0 5px #1c598237}
+form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
+.submit{min-width:151px}
+.submit:hover:not(:disabled){background:#12466e}
+.results-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:start;gap:16px;margin-bottom:12px}
+.results-grid:has(.route-map[hidden]){grid-template-columns:1fr}
+.route-map,.timeline{min-width:0}
+.route-map{margin:0;background:#ffffff;border:1px solid var(--line);border-radius:17px;padding:14px}
+.timeline h3,.route-map h3{font-size:16px;margin:0 0 9px}
+.timeline .stop h3,.timeline .transit-leg h3{margin:0}
+.metrics{gap:1px;padding:0;overflow:hidden;background:#c9e2f3;border-color:#c9e2f3}
+.metric,.metric+.metric{padding:11px 15px;border:0;background:#e8f5ff}
+.metric b{font-variant-numeric:tabular-nums;color:#174871}
+.stop time{font-variant-numeric:tabular-nums}
+.map-canvas{height:clamp(270px,37vw,450px)}
+.result-actions a{background:var(--accent);color:white;padding:9px 13px;border-radius:9px;text-decoration:none;font-weight:650}
+.result-actions a:hover{background:#12466e}
+#status:empty{display:none}
+@media(max-width:920px){.results-grid{grid-template-columns:1fr}.timeline{min-width:0}}
+@media(max-width:850px){.intro h1{max-width:100%}.hero-route{opacity:.42}.hero-arc{display:none}}
+@media(max-width:650px){.wrap{width:calc(100% - 30px)}.intro{margin-top:15px;border-radius:18px;padding:29px 23px}.intro h1{font-size:clamp(43px,10.4vw,62px);line-height:.94;margin-bottom:17px}.metric,.metric+.metric{padding:9px 11px}.preferences{justify-content:flex-start}.route-map{padding:9px}}
+.fields{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) minmax(120px,.8fr) auto}
+.fields .vehicle{margin:0;min-width:0}
+.fields .vehicle select{display:block;width:100%;min-width:0;height:49px}
+.trip-options{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.trip-options summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:650;width:fit-content}
+.trip-options .preferences{justify-content:flex-start;column-gap:20px}
+.trip-options .deadline{min-width:0}
+.stop-tag{flex:none;display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:var(--accent);color:white;font-size:12px;font-weight:700}
+.stop-tag.endpoint{background:#153d60}
+.path-choices button{text-align:left;min-width:128px}
+.path-choices button strong,.path-choices button span{display:block}
+.path-choices .route-delta{color:var(--muted);font-size:12px}
+.path-choices .route-swatch{display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:3px solid var(--route-color)}
+.path-choices button:not([aria-pressed=true]) .route-swatch{border-top-style:dashed}
+.path-choices button[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+.voice-guide{margin:0 0 15px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f5faff}
+.voice-guide h3{margin:0 0 8px;font-size:16px}.voice-guide .map-controls{margin:0}.voice-guide button:disabled{opacity:.55;cursor:default}.voice-guide #start-guide{background:var(--accent);color:white}.voice-guide .note{margin:8px 0 0}
+.nearby-places{margin:0 0 15px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:white}
+.nearby-places summary{cursor:pointer;color:var(--accent);font-weight:650;width:fit-content}
+#city-sights>label{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px}
+#city-sights select{margin:0;max-width:100%;min-width:0}
+.nearby-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.nearby-grid h4{margin:0 0 6px}.nearby-card{border-top:1px solid var(--line);padding:9px 0}
+.nearby-card p{margin:2px 0 5px;font-size:13px;color:var(--muted)}.nearby-actions{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px}
+@media(max-width:620px){.nearby-grid{grid-template-columns:1fr}}
+@media(max-width:850px){.fields{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.fields .vehicle{grid-column:1}.fields .submit{grid-column:2/-1}}
+@media(max-width:650px){.fields{grid-template-columns:minmax(0,1fr) auto}.fields .submit,.fields .vehicle{grid-column:1/-1}}
+</style>
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/leaflet.js"></script>
+<script src="/voice-guide.js?v=20261209-route-names"></script>
+<script src="/trip-brief.js?v=total-budget"></script>
+</head>
+<body>
+<header><div class="wrap">
+<span class="brand"><span class="brand-mark" aria-hidden="true"><span class="brand-trail"></span></span><span class="brand-name">Raah<span class="brand-dot">.</span></span></span>
+<nav class="site-nav" aria-label="Raah navigation">
+<a class="jump" href="#planner">Planner</a>
+<a class="jump" id="trip-link" href="#results" hidden>Route</a>
+<a class="jump" id="saved-link" href="#saved-trips">Saved trips</a>
+</nav>
+</div></header>
+<main class="wrap">
+<section class="intro">
+<div class="hero-route" aria-hidden="true"><div class="hero-arc"></div></div>
+<h1><span class="headline-setup">Forget love at first sight.</span> <em>How about the right destination on the <span class="headline-accent">first click?</span></em></h1>
+<p>Map your route, discover places worth stopping for, and build a timetable for the trip.</p>
+</section>
+<form id="planner">
+<div class="fields">
+<label>Starting spot<input id="pickup" name="pickup" value="New Delhi" placeholder="City or address" required maxlength="140"></label>
+<button type="button" class="swap" id="swap" aria-label="Swap starting spot and destination">⇄</button>
+<label>Destination<input id="destination" name="destination" value="Jaipur" placeholder="City or address" required maxlength="140"></label>
+<div class="vehicle"><label for="travel-mode">Travel by</label>
+<select id="travel-mode" name="travelMode"><option value="car">Car</option><option value="bus">Bus</option><option value="coach">Private travels (coach)</option><option value="train">Train</option><option value="motorcycle">Motorcycle</option><option value="bicycle">Bicycle</option><option value="walking">Walking</option></select></div>
+<button class="submit" type="submit">Plan my trip →</button>
+</div>
+<details class="trip-options" id="trip-options"><summary>Trip options</summary>
+<div class="preferences">
+<fieldset class="options"><legend>Trip style</legend>
+<label><input type="radio" name="mode" value="balanced" checked> Fewer detours</label>
+<label><input type="radio" name="mode" value="explore"> More sightseeing</label>
+</fieldset>
+<div class="deadline" id="departure-field"><label for="depart-at">Depart at <span>· leave now if blank</span></label><input type="datetime-local" id="depart-at"></div>
+<div class="deadline"><label for="arrive-by">Arrive by <span>· optional</span></label><input type="datetime-local" id="arrive-by"></div></div>
+<div class="route-editor">
+<label><input id="custom-stops" type="checkbox">Customize stops</label>
+<div id="stop-editor" hidden>
+<p class="note">Add, remove or reorder stops, then select Plan my trip.</p>
+<div id="stop-fields"></div>
+<button type="button" id="add-stop">+ Add stop</button>
+</div></div>
+</details>
+</form>
+<div class="samples">Try a trip <button type="button" data-from="Nagpur" data-to="Pune">Nagpur → Pune</button><button type="button" data-from="New Delhi" data-to="Agra">Delhi → Agra</button><button type="button" data-from="Mumbai" data-to="Pune">Mumbai → Pune</button><button type="button" data-from="Bengaluru" data-to="Mysuru">Bengaluru → Mysuru</button></div>
+<details class="saved-trips" id="saved-trips"><summary>Saved trips</summary>
+<div id="saved-trip-list"></div><p class="note" id="saved-trip-note" role="status">Trips are saved in this browser.</p>
+</details>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="results" aria-labelledby="trip-title" hidden>
+<div class="result-head"><h2 id="trip-title"></h2><div class="result-actions">
+<button type="button" id="save-trip">Save trip</button><button type="button" id="open-brief">Trip brief</button><a id="navigation" target="_top" rel="noreferrer">Open in Google Maps</a>
+</div></div>
+<p class="note" id="departure-summary"></p>
+<div class="metrics" id="metrics"></div>
+<p class="deadline-result" id="deadline-result" hidden></p>
+<div class="results-grid">
+<section class="route-map" aria-labelledby="map-heading">
+<h3 id="map-heading">Route map</h3>
+<div class="map-controls">
+<button type="button" id="find-paths">Find other paths</button>
+<button type="button" id="pin-route" aria-pressed="false">Change path on map</button>
+<button type="button" id="apply-path" hidden>Apply path</button>
+</div>
+<div id="path-choices" class="path-choices" aria-label="Route options"></div>
+<p class="note" id="path-status" role="status" hidden></p>
+<div class="map-canvas" id="route-map" aria-label="Interactive route map"></div>
+<p class="note" id="map-tile-status" role="status" hidden>The map background is temporarily unavailable. You can still follow the route line or open directions in Google Maps.</p>
+<p class="note" id="map-message" hidden>Map unavailable. Open the route in Google Maps to see directions.</p>
+</section>
+<section class="timeline" aria-labelledby="timeline-heading">
+<h3 id="timeline-heading">Timetable</h3><div class="schedule" id="schedule"></div>
+</section>
+</div>
+<section class="voice-guide" id="voice-guide" aria-labelledby="voice-heading" hidden>
+<h3 id="voice-heading">Voice guide</h3>
+<div class="map-controls">
+<button type="button" id="test-voice">Test voice</button>
+<button type="button" id="read-routes">Read routes aloud</button>
+<button type="button" id="start-guide">Start voice guidance</button>
+<button type="button" id="repeat-guide" hidden>Repeat instruction</button>
+<button type="button" id="stop-guide" hidden>Stop guidance</button>
+</div>
+<p class="note" id="voice-status" role="status"></p>
+<a class="show-stop" id="voice-full-page" href="./" target="_top" hidden>Open Raah as a full page</a>
+<p class="note" id="voice-audio-status" role="status"></p>
+</section>
+<details class="nearby-places" id="nearby-places" hidden>
+<summary>Food &amp; stays along this route</summary>
+<p class="note" id="nearby-status" role="status"></p>
+<button type="button" class="show-stop" id="nearby-retry" hidden>Try again</button>
+<div class="nearby-grid" id="nearby-list"></div>
+</details>
+<details class="nearby-places" id="city-sights" hidden>
+<summary id="city-title">Explore the destination</summary>
+<label class="vehicle" for="city-scope">Show
+<select id="city-scope">
+<option value="destination">Near destination</option>
+<option value="route">Temples &amp; forts along this route</option>
+<option value="jyotirlinga">Jyotirlinga guide across India</option>
+</select></label>
+<label for="city-search">Find a temple or fort
+<input id="city-search" type="search" maxlength="100" placeholder="Try Jejuri or Aundha Nagnath">
+</label>
+<p class="note" id="city-status" role="status"></p>
+<div class="nearby-grid" id="city-list"></div>
+</details>
+<details class="nearby-places" id="trip-brief">
+<summary>Trip brief &amp; budget</summary>
+<div class="brief-budget" id="brief-budget">
+<div class="budget-fields budget-split-fields">
+<label>Total budget (₹)<input id="budget-total" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>Travellers<input id="budget-people" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+</div>
+<details id="fuel-estimate" hidden>
+<summary>Estimate road costs instead</summary>
+<div class="budget-fields fuel-fields">
+<label>Mileage (km/L)<input id="budget-mileage" type="number" min="0.1" step="any" inputmode="decimal"></label>
+<label>Fuel price (₹/L)<input id="budget-price" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Tolls &amp; other costs (₹)<input id="budget-other" type="number" min="0" step="any" inputmode="decimal"></label>
+</div>
+</details>
+<p id="budget-result" role="status" class="note"></p>
+<section id="budget-shares" class="budget-shares" aria-labelledby="budget-shares-title" hidden>
+<h3 id="budget-shares-title">Member contributions</h3>
+<dl id="budget-share-list"></dl>
+</section>
+</div>
+<label for="brief-text">Itinerary</label>
+<textarea id="brief-text" rows="8" readonly></textarea>
+<div class="map-controls">
+<button type="button" id="copy-brief">Copy itinerary</button>
+<button type="button" id="download-brief">Download text</button>
+</div>
+<p class="note" id="brief-status" role="status"></p>
+</details>
+<p class="note" id="summary"></p>
+<p class="note" id="estimate-note">Departure uses your device time when you plan the trip. Check opening hours and live traffic before leaving.</p>
+</section>
+</main>
+<footer><div class="wrap">Routing and map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via OSRM and Valhalla. Location data also from <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a>. Place details from <a href="https://en.wikipedia.org/">Wikipedia</a>.</div></footer>
+<script>
+const form = document.querySelector('form');
+const from = document.querySelector('#pickup');
+const to = document.querySelector('#destination');
+const statusLine = document.querySelector('#status');
+const results = document.querySelector('#results');
+const submit = form.querySelector('.submit');
+const travelSelect = document.querySelector('#travel-mode');
+const customStops = document.querySelector('#custom-stops');
+const stopEditor = document.querySelector('#stop-editor');
+const stopFields = document.querySelector('#stop-fields');
+const addStop = document.querySelector('#add-stop');
+const tripOptions = document.querySelector('#trip-options');
+const departureInput = document.querySelector('#depart-at');
+const deadlineInput = document.querySelector('#arrive-by');
+const savedTrips = document.querySelector('#saved-trips');
+const savedTripList = document.querySelector('#saved-trip-list');
+const savedTripNote = document.querySelector('#saved-trip-note');
+const storageKey = 'raah.saved-trips.v1';
+let lastPlan;
+let lastTrip;
+function mapsLink(link,url) {
+  link.href = url;
+  link.target = '_top';
+  link.rel = 'noreferrer';
+}
+function node(tag, content, css) {
+  const item = document.createElement(tag);
+  item.textContent = content;
+  if (css) item.className = css;
+  return item;
+}
+async function requestJson(url, fallback, signal) {
+  let response;
+  let data;
+  try {
+    response = await fetch(url,{signal});
+    if (!response.headers.get('content-type')?.includes('application/json')) throw new Error();
+    data = await response.json();
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new Error(fallback);
+  }
+  if (!response.ok) throw new Error(typeof data?.error === 'string' ? data.error : fallback);
+  return data;
+}
+function duration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  return (hours ? hours + 'h ' : '') + minutes % 60 + 'm';
+}
+const tripBrief = createTripBrief(duration);
+const localTime = new Intl.DateTimeFormat('en-IN', {hour:'numeric', minute:'2-digit'});
+const localDate = new Intl.DateTimeFormat('en-IN', {day:'numeric', month:'short'});
+function clock(time, departure) {
+  const text = localTime.format(time);
+  return time.toDateString() === departure.toDateString() ? text : localDate.format(time) + ' · ' + text;
+}
+function placeDetails(stop) {
+  const details = node('details','','place-details');
+  const description = node('p','Loading place details…');
+  description.setAttribute('role','status');
+  const links = node('div','','place-links');
+  const map = node('a','View place on Google Maps ↗');
+  const coordinates = [stop.point[1], stop.point[0]].join(',');
+  mapsLink(map,'https://www.google.com/maps/search/?' + new URLSearchParams({api:'1', query:coordinates}));
+  links.append(map);
+  details.append(node('summary','Place details'),description,links);
+  let loaded = false;
+  details.addEventListener('toggle', async () => {
+    if (!details.open || loaded) return;
+    loaded = true;
+    description.textContent = 'Loading place details…';
+    try {
+      const place = await requestJson('/api/place?' + new URLSearchParams({name:stop.name}), 'Place details are temporarily unavailable.');
+      description.textContent = place.description ?? 'A short description is unavailable for this stop.';
+      if (place.url) {
+        const article = node('a','Read on Wikipedia ↗');
+        article.href = place.url;
+        links.prepend(article);
+      }
+    } catch {
+      loaded = false;
+      description.textContent = 'Place details are temporarily unavailable. Reopen to retry.';
+    }
+  });
+  return details;
+}
+const travelModes = {
+  car: {label:'Car', mapMode:'driving'},
+  bus: {label:'Bus', scheduled:true},
+  coach: {label:'Private travels', scheduled:true, provider:'redBus', url:'https://www.redbus.in/'},
+  train: {label:'Train', scheduled:true, provider:'IRCTC', url:'https://www.irctc.co.in/nget/train-search'},
+  motorcycle: {label:'Motorcycle', mapMode:'two-wheeler'},
+  bicycle: {label:'Bicycle', mapMode:'bicycling'},
+  walking: {label:'Walking', mapMode:'walking'}
+};
+function refreshStopEditor() {
+  const rows = [...stopFields.children];
+  rows.forEach((row,index) => {
+    const [up,down,remove] = row.querySelectorAll('button');
+    up.disabled = index === 0;
+    down.disabled = index === rows.length - 1;
+    up.setAttribute('aria-label','Move stop ' + (index + 1) + ' up');
+    down.setAttribute('aria-label','Move stop ' + (index + 1) + ' down');
+    remove.setAttribute('aria-label','Remove stop ' + (index + 1));
+  });
+  addStop.disabled = rows.length >= 8;
+}
+function addStopField(name='', minutes=30, focus=false) {
+  const row = node('div','','stop-edit');
+  const placeLabel = node('label','Place');
+  const place = node('input','');
+  place.placeholder = 'Place and city';
+  place.maxLength = 140;
+  const separator = name.startsWith('pin:') ? name.indexOf('|') : -1;
+  place.value = separator >= 0 ? name.slice(separator + 1) : name.startsWith('pin:') ? name.slice(4) : name;
+  if (separator >= 0) {
+    place.dataset.pinnedName = name;
+    place.addEventListener('input',() => {delete place.dataset.pinnedName;});
+  }
+  placeLabel.append(place);
+  const minutesLabel = node('label','Visit minutes');
+  const visit = node('input','');
+  visit.type = 'number';
+  visit.min = '0';
+  visit.max = '720';
+  visit.value = minutes;
+  minutesLabel.append(visit);
+  const actions = node('div','','edit-actions');
+  const up = node('button','↑');
+  const down = node('button','↓');
+  const remove = node('button','Remove');
+  [up,down,remove].forEach(button => {button.type = 'button';});
+  up.addEventListener('click', () => {
+    if (row.previousElementSibling) stopFields.insertBefore(row,row.previousElementSibling);
+    refreshStopEditor();
+    place.focus();
+  });
+  down.addEventListener('click', () => {
+    if (row.nextElementSibling) stopFields.insertBefore(row.nextElementSibling,row);
+    refreshStopEditor();
+    place.focus();
+  });
+  remove.addEventListener('click', () => {
+    const next = row.nextElementSibling ?? row.previousElementSibling;
+    row.remove();
+    refreshStopEditor();
+    (next?.querySelector('input') ?? addStop).focus();
+  });
+  actions.append(up,down,remove);
+  row.append(placeLabel,minutesLabel,actions);
+  stopFields.append(row);
+  refreshStopEditor();
+  if (focus) place.focus();
+  return row;
+}
+function updateOptions() {
+  const scheduled = Boolean(travelModes[travelSelect.value].scheduled);
+  form.querySelector('.options').hidden = scheduled || customStops.checked;
+  deadlineInput.disabled = scheduled;
+  deadlineInput.closest('.deadline').hidden = scheduled;
+  departureInput.disabled = scheduled;
+  document.querySelector('#departure-field').hidden = scheduled;
+  stopEditor.hidden = !customStops.checked;
+}
+addStop.addEventListener('click', () => addStopField('',30,true));
+customStops.addEventListener('change', () => {
+  if (customStops.checked && !stopFields.children.length && lastPlan) {
+    for (const stop of lastPlan.stops.slice(1,-1)) addStopField(stop.input ?? stop.name,stop.visit);
+  }
+  updateOptions();
+});
+travelSelect.addEventListener('change',updateOptions);
+const coordinate = stop => [stop.point[1],stop.point[0]].join(',');
+function directions(from, to, mapMode) {
+  return new URLSearchParams({api:'1',origin:coordinate(from),destination:coordinate(to),travelmode:mapMode});
+}
+function showScheduledPlan(data, travelMode) {
+  setNearbyRoute(undefined);
+  setCityDestination(data.stops.at(-1));
+  const {stops} = data;
+  document.querySelector('#trip-title').textContent = stops[0].name + ' → ' + stops.at(-1).name;
+  const navigation = document.querySelector('#navigation');
+  navigation.hidden = !travelMode.url;
+  if (travelMode.url) {
+    navigation.href = travelMode.url;
+    navigation.textContent = 'Check ' + travelMode.provider + ' ↗';
+  }
+  document.querySelector('#metrics').hidden = true;
+  document.querySelector('#departure-summary').hidden = true;
+  document.querySelector('#deadline-result').hidden = true;
+  document.querySelector('.route-map').hidden = true;
+  document.querySelector('#timeline-heading').textContent = 'Transit legs';
+  document.querySelector('#schedule').replaceChildren(...stops.slice(1).map((stop,index) => {
+    const row = node('article','','transit-leg');
+    const previous = stops[index];
+    const link = node('a','Check transit in Google Maps ↗');
+    mapsLink(link,'https://www.google.com/maps/dir/?' + directions(previous,stop,'transit'));
+    row.append(node('h3',previous.name + ' → ' + stop.name),link);
+    if (index < stops.length - 2) {
+      row.append(node('p',duration(stop.visit) + ' planned visit'),placeDetails(stop));
+    }
+    return row;
+  }));
+  document.querySelector('#summary').textContent = travelMode.label + ' itinerary · ' + (stops.length - 1) + ' leg(s). Google Maps may show mixed transit options where available.';
+  document.querySelector('#estimate-note').textContent = 'Check the operator for stations, departure times, transfers and ticket availability.';
+  tripBrief.setPlan(data,travelMode.label,null,null,
+    [...document.querySelectorAll('.transit-leg a')].map(link => link.href));
+  results.hidden = false;
+}
+let routeMap;
+let routeLayers;
+let routeBounds;
+let routeMarkers = [];
+const nearbyPanel = document.querySelector('#nearby-places');
+const nearbyList = document.querySelector('#nearby-list');
+const nearbyStatus = document.querySelector('#nearby-status');
+const nearbyRetry = document.querySelector('#nearby-retry');
+let nearbyRoute;
+let nearbyRequest;
+let nearbyLoaded = false;
+let nearbyMarker;
+const cityPanel = document.querySelector('#city-sights');
+const cityTitle = document.querySelector('#city-title');
+const cityStatus = document.querySelector('#city-status');
+const cityList = document.querySelector('#city-list');
+const cityScope = document.querySelector('#city-scope');
+const citySearch = document.querySelector('#city-search');
+let citySearchTimer;
+let cityDestination;
+let cityRequest;
+let cityLoaded = false;
+let cityGeometry;
+
+function resetCitySights() {
+  clearTimeout(citySearchTimer);
+  cityRequest?.abort();
+  cityRequest = undefined;
+  cityLoaded = false;
+  cityList.replaceChildren();
+  cityStatus.textContent = '';
+  if (cityDestination && cityPanel.open) loadCitySights();
+}
+function setCityDestination(destination, geometry) {
+  const samePlace = cityDestination && destination && cityDestination.point.every((value,i) => value === destination.point[i]);
+  const sameGeometry = cityGeometry === geometry;
+  cityDestination = destination;
+  cityGeometry = geometry;
+  cityScope.querySelector('[value="route"]').disabled = !geometry;
+  if (destination && !geometry && cityScope.value === 'route') cityScope.value = 'destination';
+  cityPanel.hidden = !destination;
+  cityTitle.textContent = destination ? 'Explore ' + destination.name + ' and nearby places' : 'Explore the destination';
+  if (!samePlace || (cityScope.value === 'route' && !sameGeometry)) resetCitySights();
+}
+
+function showPlaceMarker(place) {
+  if (!routeMap) return;
+  const [lon,lat] = place.point;
+  nearbyMarker?.remove();
+  nearbyMarker = L.circleMarker([lat,lon],{radius:8,color:'#a64a0d',fillOpacity:.85}).addTo(routeLayers);
+  nearbyMarker.bindPopup(node('strong',place.name));
+  routeMap.setView([lat,lon],Math.max(routeMap.getZoom(),14),{animate:false});
+  nearbyMarker.openPopup();
+  document.querySelector('#route-map').scrollIntoView({block:'center'});
+}
+
+async function loadCitySights() {
+  if (!cityDestination || cityLoaded || cityRequest) return;
+  const request = new AbortController();
+  cityRequest = request;
+  const search = citySearch.value.trim();
+  const scope = search ? 'search' : cityScope.value;
+  const coordinates = cityGeometry?.type === 'MultiLineString' ? cityGeometry.coordinates.flat() : cityGeometry?.coordinates;
+  cityStatus.textContent = 'Looking for temples, forts and other sights…';
+  try {
+    let url = '/api/city-sights?' + new URLSearchParams({point:JSON.stringify(cityDestination.point)});
+    if (scope === 'jyotirlinga') url = '/api/heritage?catalog=1';
+    if (scope === 'search') url = '/api/heritage?' + new URLSearchParams({q:search});
+    if (scope === 'route' && coordinates?.length > 1) {
+      const endpoints = [coordinates[0],coordinates.at(-1)].map(point => point.map(value => Number(value.toFixed(4))));
+      const points = [endpoints[0],...nearbySamples(coordinates,[],96,2.5),endpoints[1]];
+      url = '/api/heritage?' + new URLSearchParams({points:JSON.stringify(points)});
+    }
+    const data = await requestJson(url,'Could not load these sights. Reopen this section to try again.',request.signal);
+    if (cityRequest !== request) return;
+    cityLoaded = true;
+    cityStatus.textContent = !data.places.length ? (scope === 'search' ? 'No matching temple or fort was found.' : 'No mapped sights were found in this area.') :
+      scope === 'search' ? 'Matching temples and forts from the Raah guide.' :
+      scope === 'jyotirlinga' ? 'The twelve traditional Jyotirlingas and other sites identified in regional traditions.' :
+      scope === 'route' ? 'Distances are approximate distances from the route. Add a site to calculate the driving detour.' :
+      'Distances are straight-line distances from the destination. Add a place to calculate the driving detour.';
+    cityList.replaceChildren(...data.places.map(place => {
+      const row = node('article','','nearby-card');
+      const actions = node('div','','nearby-actions');
+      const [lon,lat] = place.point;
+      const map = node('a','Google Maps');
+      mapsLink(map,'https://www.google.com/maps/search/?' + new URLSearchParams({api:'1',query:lat + ',' + lon}));
+      const show = node('button','Show on map','show-stop');
+      show.type = 'button';
+      show.addEventListener('click',() => showPlaceMarker(place));
+      const add = node('button',scope === 'jyotirlinga' ? 'Set destination' : 'Add as stop','show-stop');
+      add.type = 'button';
+      add.addEventListener('click',() => {
+        if (scope === 'jyotirlinga') {
+          to.value = place.name;
+          to.focus();
+        } else {
+          addNearbyStop(place,scope === 'route' || scope === 'search' ? coordinates : null,cityStatus);
+        }
+      });
+      if (scope !== 'jyotirlinga' && cityGeometry && routeMap) actions.append(show);
+      actions.append(add,map);
+      if (scope === 'search') {
+        const setDestination = node('button','Set destination','show-stop');
+        setDestination.type = 'button';
+        setDestination.addEventListener('click',() => {to.value = place.name; to.focus();});
+        actions.prepend(setDestination);
+      }
+      if (place.url) {
+        const source = node('a','History source');
+        source.href = place.url;
+        actions.append(source);
+      }
+      const distance = place.km === undefined ? '' : place.km + ' km away · ';
+      row.append(node('strong',place.name),node('p',place.type + ' · ' + distance + place.visit + ' min visit'));
+      if (place.detour) row.append(node('p','Optional detour'));
+      if (place.description) row.append(node('p',place.description));
+      else if (!place.url) row.append(placeDetails(place));
+      row.append(actions);
+      return row;
+    }));
+  } catch (error) {
+    if (cityRequest === request) cityStatus.textContent = error.message;
+  } finally {
+    if (cityRequest === request) cityRequest = undefined;
+  }
+}
+cityPanel.addEventListener('toggle',() => {if (cityPanel.open) loadCitySights();});
+cityScope.addEventListener('change',() => {
+  citySearch.value = '';
+  resetCitySights();
+});
+citySearch.addEventListener('input',() => {
+  clearTimeout(citySearchTimer);
+  citySearchTimer = setTimeout(resetCitySights,220);
+});
+
+function setNearbyRoute(data) {
+  if (nearbyRoute?.geometry === data?.geometry) return;
+  nearbyRequest?.abort();
+  nearbyRequest = undefined;
+  nearbyRoute = data;
+  nearbyLoaded = false;
+  nearbyPanel.hidden = !data;
+  nearbyList.replaceChildren();
+  nearbyStatus.textContent = '';
+  nearbyRetry.hidden = true;
+  if (data && nearbyPanel.open) loadNearbyPlaces();
+}
+
+function nearbySamples(coordinates,stops,limit = 6,stepKm = 12) {
+  const lengths = [0];
+  for (let i = 1; i < coordinates.length; i++) {
+    const [x,y] = coordinates[i - 1], [lon,lat] = coordinates[i];
+    const segment = Math.hypot((lon - x) * Math.cos(y * Math.PI / 180),lat - y) * 111.195;
+    lengths.push(lengths.at(-1) + segment);
+  }
+  const total = lengths.at(-1);
+  const count = Math.max(1,Math.min(limit,Math.ceil(total / stepKm)));
+  let index = 1;
+  const samples = Array.from({length:count},(_,i) => {
+    const target = total * (i + .5) / count;
+    while (index < lengths.length - 1 && lengths[index] < target) index++;
+    const a = coordinates[index - 1], b = coordinates[index];
+    const fraction = (target - lengths[index - 1]) / (lengths[index] - lengths[index - 1] || 1);
+    return a.map((value,axis) => Number((value + (b[axis] - value) * fraction).toFixed(4)));
+  });
+  stops.slice(1,-1).slice(0,2).forEach(stop => {
+    const point = stop.point.map(value => Number(value.toFixed(4)));
+    if (!samples.some(sample => sample[0] === point[0] && sample[1] === point[1])) samples.push(point);
+  });
+  return samples;
+}
+
+function closestRouteIndex(coordinates, point) {
+  let best = Infinity;
+  let index = 0;
+  coordinates.forEach(([x,y],i) => {
+    const gap = (x - point[0]) ** 2 + (y - point[1]) ** 2;
+    if (gap < best) {best = gap; index = i;}
+  });
+  return index;
+}
+
+function addNearbyStop(place, coordinates, status = nearbyStatus) {
+  if (!customStops.checked) {
+    customStops.checked = true;
+    customStops.dispatchEvent(new Event('change'));
+  }
+  tripOptions.open = true;
+  if (stopFields.children.length >= 8) {
+    status.textContent = 'Remove a custom stop before adding another.';
+    return;
+  }
+  const [lon,lat] = place.point;
+  const name = 'pin:' + lat.toFixed(6) + ',' + lon.toFixed(6) + '|' + place.name.slice(0,105);
+  const stops = lastPlan.stops.slice(1,-1);
+  const placeIndex = coordinates ? closestRouteIndex(coordinates,place.point) : Infinity;
+  const insertAt = coordinates ? stops.findIndex(stop => closestRouteIndex(coordinates,stop.point) > placeIndex) : -1;
+  const next = stopFields.children.length === stops.length && insertAt >= 0 ? stopFields.children[insertAt] : null;
+  const row = addStopField(name,place.visit ?? (place.group === 'food' ? 40 : 0));
+  if (next) stopFields.insertBefore(row,next);
+  refreshStopEditor();
+  status.textContent = place.name + ' added. Check your visit time under Trip options, then select Plan my trip.';
+}
+
+async function loadNearbyPlaces() {
+  if (!nearbyRoute || nearbyLoaded || nearbyRequest) return;
+  const geometry = nearbyRoute.geometry;
+  const coordinates = geometry.type === 'MultiLineString' ? geometry.coordinates.flat() : geometry.coordinates;
+  if (coordinates.length < 2) return;
+  const samples = nearbySamples(coordinates,nearbyRoute.stops);
+  const request = new AbortController();
+  nearbyRequest = request;
+  nearbyRetry.hidden = true;
+  nearbyStatus.textContent = 'Looking for restaurants and stays along this path…';
+  try {
+    const query = new URLSearchParams({points:JSON.stringify(samples)});
+    const data = await requestJson('/api/amenities?' + query,'Nearby listings are temporarily unavailable.',request.signal);
+    if (nearbyRequest !== request) return;
+    nearbyLoaded = true;
+    nearbyStatus.textContent = 'Based on mapped listings near sampled sections of the route. Check hours and availability with the business.';
+    nearbyList.replaceChildren(...[['food','Restaurants & cafés'],['stay','Hotels & stays']].map(([group,title]) => {
+      const section = node('section','');
+      section.append(node('h4',title));
+      const places = data.places.filter(place => place.group === group)
+        .sort((a,b) => closestRouteIndex(coordinates,a.point) - closestRouteIndex(coordinates,b.point));
+      if (!places.length) section.append(node('p','No nearby listings found in the sections checked.','note'));
+      for (const place of places) {
+        const row = node('article','','nearby-card');
+        const actions = node('div','','nearby-actions');
+        const [lon,lat] = place.point;
+        const mapLink = node('a','Google Maps ↗');
+        mapsLink(mapLink,'https://www.google.com/maps/search/?' + new URLSearchParams({api:'1',query:lat + ',' + lon}));
+        const add = node('button','Add as stop','show-stop');
+        add.type = 'button';
+        add.addEventListener('click',() => addNearbyStop(place,coordinates));
+        if (routeMap) {
+          const show = node('button','Show on map','show-stop');
+          show.type = 'button';
+          show.addEventListener('click',() => showPlaceMarker(place));
+          actions.append(show);
+        }
+        actions.append(add,mapLink);
+        row.append(node('strong',place.name),node('p',place.type + (place.cuisine ? ' · ' + place.cuisine : '')),actions);
+        section.append(row);
+      }
+      return section;
+    }));
+  } catch (error) {
+    if (nearbyRequest === request) {
+      nearbyStatus.textContent = error.message;
+      nearbyRetry.hidden = false;
+    }
+  } finally {
+    if (nearbyRequest === request) nearbyRequest = undefined;
+  }
+}
+nearbyPanel.addEventListener('toggle',() => {if (nearbyPanel.open) loadNearbyPlaces();});
+nearbyRetry.addEventListener('click',loadNearbyPlaces);
+let routeContext;
+let pathRequest;
+let alternatePaths = [];
+let chosenPath = -1;
+const pathButton = document.querySelector('#find-paths');
+const pinButton = document.querySelector('#pin-route');
+const applyPath = document.querySelector('#apply-path');
+const pathChoices = document.querySelector('#path-choices');
+const pathStatus = document.querySelector('#path-status');
+const voiceGuide = createVoiceGuide();
+const pathColors = ['#1556ad','#792996','#a64a0d'];
+function setPathStatus(message) {
+  pathStatus.textContent = message;
+  pathStatus.hidden = !message;
+}
+function finishPinning() {
+  pinButton.setAttribute('aria-pressed','false');
+  document.querySelector('#route-map').classList.remove('is-pinning');
+}
+function resetMapControls() {
+  setCityDestination(undefined,false);
+  setNearbyRoute(undefined);
+  voiceGuide.setRoute(undefined);
+  voiceGuide.setPaths(null,[],-1,false);
+  pathRequest?.abort();
+  pathRequest = undefined;
+  routeContext = undefined;
+  alternatePaths = [];
+  chosenPath = -1;
+  pathChoices.replaceChildren();
+  pathButton.disabled = false;
+  applyPath.hidden = true;
+  finishPinning();
+  setPathStatus('');
+}
+function choosePath(index) {
+  chosenPath = index;
+  const {data,departure,deadline} = routeContext;
+  if (index < 0) {
+    showPlan(data,departure,deadline);
+    lastPlan = data;
+  } else {
+    const option = alternatePaths[index];
+    let locations = data.stops;
+    if (option.directCorridor) {
+      const [lon,lat] = option.via;
+      locations = [data.stops[0],{name:option.label,point:option.via,visit:0,routingOnly:true,
+        input:'pin:' + lat + ',' + lon + '|' + option.label},data.stops.at(-1)];
+    }
+    const stops = locations.map((stop,i) => i ? {...stop,...option.legs[i - 1],extra:undefined} : stop);
+    const drive = option.legs.reduce((sum,leg) => sum + leg.minutes,0);
+    lastPlan = {...data,stops,drive,km:option.km,geometry:option.geometry,directions:option.directions,corridor:option.label};
+    showPlan(lastPlan,departure,deadline);
+  }
+  pathChoices.querySelectorAll('button').forEach((button,i) => {
+    button.setAttribute('aria-pressed',String(i === index + 1));
+  });
+  voiceGuide.setPaths(data,alternatePaths,index,Boolean(pathRequest));
+  rememberTripOnPage();
+}
+function routeDifference(value,unit) {
+  const rounded = Number(value.toFixed(1));
+  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '') + Math.abs(rounded) + ' ' + unit;
+}
+async function loadPaths(preferredPath = -1) {
+  if (!routeContext || pathRequest) return;
+  const {data} = routeContext;
+  const request = new AbortController();
+  pathRequest = request;
+  voiceGuide.setPaths(data,alternatePaths,chosenPath,true);
+  finishPinning();
+  pathButton.disabled = true;
+  setPathStatus('Looking for alternate roads between your stops…');
+  const query = new URLSearchParams({travelMode:data.travelMode,points:JSON.stringify(data.stops.map(stop => stop.point))});
+  if (!data.custom) query.set('corridors','1');
+  try {
+    const fetchPaths = () => requestJson('/api/paths?' + query,'Could not load alternate paths. Please try again.',request.signal);
+    const result = await fetchPaths().catch(error => {
+      if (request.signal.aborted) throw error;
+      return fetchPaths();
+    });
+    if (pathRequest !== request) return;
+    alternatePaths = result.paths;
+    if (!alternatePaths.length) {
+      setPathStatus('Only one distinct path was found. Use Change path on map to try a different road.');
+      return;
+    }
+    const original = {km:data.km, drive:data.drive,label:data.corridor};
+    const paths = [original,...alternatePaths];
+    pathChoices.replaceChildren(...paths.map((option,index) => {
+      const label = option.label || (index ? 'Path ' + (index + 1) : 'Original path');
+      const minutes = option.drive ?? option.legs.reduce((sum,leg) => sum + leg.minutes,0);
+      const button = node('button','');
+      button.type = 'button';
+      const heading = node('strong','');
+      const swatch = node('span','','route-swatch');
+      swatch.setAttribute('aria-hidden','true');
+      swatch.style.setProperty('--route-color',pathColors[index]);
+      heading.append(swatch,label);
+      button.append(heading,node('span',option.km + ' km · ' + duration(minutes)));
+      if (index) {
+        button.append(node('span',routeDifference(minutes - original.drive,'min') + ' · ' +
+          routeDifference(option.km - original.km,'km'),'route-delta'));
+        if (option.directCorridor && data.stops.length > 2) {
+          button.append(node('span','Direct route without suggested visits','route-delta'));
+        } else if (data.stops.length > 2) {
+          const leg = option.changedLeg;
+          button.append(node('span',data.stops[leg].name + ' → ' + data.stops[leg + 1].name,'route-delta'));
+        }
+      }
+      button.addEventListener('click',() => choosePath(index - 1));
+      return button;
+    }));
+    choosePath(preferredPath >= 0 && preferredPath < alternatePaths.length ? preferredPath : -1);
+    setPathStatus('The solid line is selected. Dashed lines show other paths. Select a path to update the timetable.');
+  } catch (error) {
+    if (pathRequest === request) setPathStatus(error.message);
+  } finally {
+    if (pathRequest === request) {
+      pathRequest = undefined;
+      pathButton.disabled = alternatePaths.length > 0;
+      voiceGuide.setPaths(data,alternatePaths,chosenPath,false);
+    }
+  }
+}
+pathButton.addEventListener('click',() => loadPaths());
+applyPath.addEventListener('click',() => form.requestSubmit());
+pinButton.addEventListener('click', () => {
+  if (pinButton.getAttribute('aria-pressed') === 'true') {
+    finishPinning();
+    setPathStatus('');
+  } else {
+    pinButton.setAttribute('aria-pressed','true');
+    document.querySelector('#route-map').classList.add('is-pinning');
+    setPathStatus('Tap the road or location you want to pass through.');
+  }
+});
+function addMapPin(event) {
+  if (pinButton.getAttribute('aria-pressed') !== 'true') return;
+  finishPinning();
+  if (!customStops.checked) {
+    customStops.checked = true;
+    customStops.dispatchEvent(new Event('change'));
+  }
+  tripOptions.open = true;
+  if (stopFields.children.length >= 8) {
+    setPathStatus('Remove a stop before adding another via point.');
+    return;
+  }
+  const point = event.latlng;
+  if (!applyPath.hidden) {
+    setPathStatus('Apply the existing point or edit it in Trip options first.');
+    return;
+  }
+  const shape = lastPlan.geometry;
+  const coordinates = shape.type === 'MultiLineString' ? shape.coordinates.flat() : shape.coordinates;
+  const placeIndex = closestRouteIndex(coordinates,[point.lng,point.lat]);
+  const stops = lastPlan.stops.slice(1,-1);
+  const insertAt = stops.findIndex(stop => closestRouteIndex(coordinates,stop.point) > placeIndex);
+  const next = stopFields.children.length === stops.length && insertAt >= 0 ? stopFields.children[insertAt] : null;
+  const row = addStopField('pin:' + point.lat.toFixed(6) + ',' + point.lng.toFixed(6),0);
+  if (next) stopFields.insertBefore(row,next);
+  refreshStopEditor();
+  L.circleMarker(point,{radius:7,color:'#287bb8',fillOpacity:.85}).addTo(routeLayers);
+  applyPath.hidden = false;
+  setPathStatus('Via point added. Select Apply path to reroute through it.');
+}
+function stopLabel(index, count) {
+  return index === 0 ? 'S' : index === count - 1 ? 'D' : String(index);
+}
+function showMap(geometry, stops) {
+  const canvas = document.querySelector('#route-map');
+  const available = Boolean(window.L && geometry?.coordinates?.length);
+  routeMarkers = [];
+  canvas.hidden = !available;
+  pathButton.hidden = !available;
+  pinButton.hidden = !available;
+  document.querySelector('#map-message').hidden = available;
+  if (!available) return;
+  if (!routeMap) {
+    routeMap = L.map(canvas, {scrollWheelZoom:false});
+    routeMap.on('click',addMapPin);
+    routeMap.on('resize',() => {
+      if (routeBounds?.isValid()) routeMap.fitBounds(routeBounds,{padding:[28,28],maxZoom:16,animate:false});
+    });
+    const tileStatus = document.querySelector('#map-tile-status');
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom:19, referrerPolicy:'strict-origin-when-cross-origin', attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    });
+    tiles.on('loading',() => {tileStatus.hidden = true;});
+    tiles.on('tileerror',() => {tileStatus.hidden = false;});
+    tiles.addTo(routeMap);
+    routeLayers = L.layerGroup().addTo(routeMap);
+  }
+  routeLayers.clearLayers();
+  const bounds = L.latLngBounds([]);
+  function addPath(shape,index,selected) {
+    const style = {color:pathColors[index + 1],weight:selected ? 5 : 4,opacity:selected ? .96 : .85,dashArray:selected ? undefined : '7 6'};
+    const line = L.geoJSON(shape,{style}).addTo(routeLayers);
+    bounds.extend(line.getBounds());
+    if (!selected) line.on('click', () => {
+      if (pinButton.getAttribute('aria-pressed') !== 'true') choosePath(index);
+    });
+  }
+  if (chosenPath >= 0) {
+    addPath(routeContext.data.geometry,-1,false);
+  }
+  alternatePaths.forEach((path,index) => {
+    if (index !== chosenPath) {
+      addPath(path.geometry,index,false);
+    }
+  });
+  addPath(geometry,chosenPath,true);
+  stops.forEach((stop,index) => {
+    const coordinate = [stop.point[1],stop.point[0]];
+    const label = stopLabel(index,stops.length);
+    const icon = L.divIcon({className:'map-stop' + (['S','D'].includes(label) ? ' endpoint' : ''),html:label,iconSize:[26,26]});
+    const marker = L.marker(coordinate,{icon, title:stop.name, alt:stop.name})
+      .bindPopup(node('strong',stop.name)).addTo(routeLayers);
+    routeMarkers.push(marker);
+    bounds.extend(coordinate);
+  });
+  routeBounds = bounds;
+  routeMap.invalidateSize({pan:false});
+  routeMap.fitBounds(routeBounds,{padding:[28,28],maxZoom:16});
+}
+function showPlan(data, departure, deadline) {
+  const stops = data.stops;
+  const travelMode = travelModes[data.travelMode];
+  if (data.scheduled) return showScheduledPlan(data, travelMode);
+  setCityDestination(stops.at(-1),data.geometry);
+  setNearbyRoute(data.geometry ? data : undefined);
+  voiceGuide.setRoute(data.geometry ? data : undefined);
+  const departureSummary = document.querySelector('#departure-summary');
+  departureSummary.hidden = false;
+  departureSummary.textContent = 'Departure · ' + new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'}).format(departure);
+  document.querySelector('.route-map').hidden = false;
+  document.querySelector('#timeline-heading').textContent = 'Timetable';
+  document.querySelector('#estimate-note').textContent = 'Times are shown in your device time zone. Check opening hours and live traffic before leaving.';
+  document.querySelector('#trip-title').textContent = stops[0].name + ' → ' + stops.at(-1).name;
+  const metrics = document.querySelector('#metrics');
+  metrics.hidden = false;
+  const visitTotal = stops.reduce((sum, stop) => sum + stop.visit, 0);
+  const visitCount = stops.slice(1,-1).filter(stop => !stop.routingOnly).length;
+  metrics.replaceChildren(...[[data.km + ' km','Total distance'],[duration(data.drive),travelMode.label + ' travel time'],[visitCount,'Sightseeing stops'],[duration(data.drive + visitTotal),'Trip incl. stops']].map(([number,label]) => {
+    const card = node('div','','metric');
+    card.append(node('b',number),node('span',label));
+    return card;
+  }));
+  let elapsedMinutes = 0;
+  let cumulative = 0;
+  document.querySelector('#schedule').replaceChildren(...stops.map((stop,i) => {
+    elapsedMinutes += stop.minutes ?? 0;
+    cumulative += stop.km ?? 0;
+    const row = node('article','','stop');
+    const detail = node('div','','stop-detail');
+    const timing = i ? stop.km + ' km from previous stop · ' + duration(stop.minutes) + ' travel · ' + cumulative.toFixed(1) + ' km from starting spot' : 'Start trip · ' + travelMode.label;
+    const label = stopLabel(i,stops.length);
+    const badge = node('span',label,'stop-tag' + (label === 'S' || label === 'D' ? ' endpoint' : ''));
+    badge.setAttribute('aria-hidden','true');
+    detail.append(node('h3',stop.name),node('p',timing));
+    if (window.L && data.geometry?.coordinates?.length) {
+      const showStop = node('button','Show on map','show-stop');
+      showStop.type = 'button';
+      showStop.setAttribute('aria-label','Show ' + stop.name + ' on map');
+      showStop.addEventListener('click', () => {
+        const marker = routeMarkers[i];
+        if (!marker) return;
+        const canvas = document.querySelector('#route-map');
+        canvas.scrollIntoView({block:'center'});
+        routeMap.setView(marker.getLatLng(),Math.max(routeMap.getZoom(),14),{animate:false});
+        marker.openPopup();
+        canvas.focus({preventScroll:true});
+      });
+      detail.append(showStop);
+    }
+    if (i && stops.length > 5) {
+      const leg = node('a','Directions for this leg ↗');
+      leg.className = 'show-stop';
+      mapsLink(leg,'https://www.google.com/maps/dir/?' + directions(stops[i - 1],stop,travelMode.mapMode));
+      detail.append(node('br',''),leg);
+    }
+    const arrival = new Date(departure.getTime() + elapsedMinutes * 60_000);
+    const time = node('time',clock(arrival, departure));
+    time.dateTime = arrival.toISOString();
+    row.append(badge,time,detail);
+    if (stop.routingOnly || (stop.input && !stop.input.includes('|') && !stop.visit)) {
+      detail.append(node('p','Pass through this point'));
+      row.append(node('div','Via point','visit'));
+    } else if (i > 0 && i < stops.length - 1) {
+      const detour = stop.extra === undefined ? '' : ' · ' + stop.extra + ' min extra travel if visited on its own';
+      detail.append(node('p',(stop.reason ?? (stop.input && !stop.input.includes('|') ? 'Via point set on map' : 'Custom stop')) + detour));
+      if (!stop.input) detail.append(placeDetails(stop));
+      row.append(node('div',duration(stop.visit) + ' visit','visit'));
+      elapsedMinutes += stop.visit;
+    } else {
+      row.append(node('div',i ? 'Arrival' : 'Departure','visit'));
+    }
+    return row;
+  }));
+  const nav = directions(stops[0],stops.at(-1),travelMode.mapMode);
+  nav.set('dir_action','navigate');
+  if (stops.length > 2) nav.set('waypoints',stops.slice(1,-1).map(coordinate).join('|'));
+  const navigation = document.querySelector('#navigation');
+  navigation.hidden = false;
+  mapsLink(navigation,'https://www.google.com/maps/dir/?' + nav);
+  navigation.textContent = 'Open in Google Maps';
+  tripBrief.setPlan(data,travelMode.label,departure,deadline,[navigation.href]);
+  const total = data.drive + visitTotal;
+  document.querySelector('#summary').textContent =
+    'Direct route: ' + data.directKm + ' km · ' + duration(data.directDrive) +
+    (stops.length > 2 ? '. With stops: ' + data.km + ' km · ' + duration(total) + ' including visits.' : '. This itinerary uses the direct route.');
+  const deadlineResult = document.querySelector('#deadline-result');
+  deadlineResult.hidden = !deadline;
+  if (deadline) {
+    const remaining = Math.floor((deadline - departure) / 60_000) - total;
+    deadlineResult.textContent = 'Arrival target ' + clock(deadline, departure) + ' · ' +
+      (remaining < 0 ? 'estimated arrival ' + duration(-remaining) + ' late' :
+        remaining === 0 ? 'estimated arrival on time' : duration(remaining) + ' to spare');
+  }
+  results.hidden = false;
+  showMap(data.geometry, stops);
+}
+let pending;
+const tripLink = document.querySelector('#trip-link');
+document.querySelector('#saved-link').addEventListener('click',() => {savedTrips.open = true;});
+function rememberTripOnPage() {
+  if (!lastTrip) return;
+  try {
+    history.replaceState({...history.state,raahTrip:{trip:lastTrip,selectedPath:chosenPath}},'');
+  } catch {
+    // In a restricted preview, the user can still save the trip explicitly.
+  }
+}
+document.addEventListener('click',event => {
+  const link = event.target.closest?.('a[href]');
+  if (link && link.origin !== window.location.origin) rememberTripOnPage();
+});
+function openTrip(trip, selectedPath = -1, restore = false) {
+  const now = new Date();
+  from.value = trip.pickup;
+  to.value = trip.destination;
+  travelSelect.value = trip.mode;
+  departureInput.value = trip.departure && new Date(trip.departure) > now ? trip.departure : '';
+  const departure = departureInput.value ? new Date(departureInput.value) : now;
+  deadlineInput.value = trip.deadline && new Date(trip.deadline) > departure ? trip.deadline : '';
+  stopFields.replaceChildren();
+  trip.stops.forEach(([name,minutes]) => addStopField(name,minutes));
+  refreshStopEditor();
+  customStops.checked = !restore || trip.custom !== false;
+  tripOptions.open = customStops.checked || Boolean(trip.departure || trip.deadline);
+  if (restore && trip.style) form.elements.mode.value = trip.style;
+  updateOptions();
+  plan(selectedPath);
+}
+function readSavedTrips() {
+  const trips = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+  return Array.isArray(trips) ? trips : [];
+}
+function renderSavedTrips() {
+  let trips;
+  try {
+    trips = readSavedTrips();
+  } catch {
+    savedTripNote.textContent = 'Saved trips are unavailable in this browser.';
+    return;
+  }
+  savedTripList.replaceChildren(...trips.map((trip,index) => {
+    const title = trip.pickup + ' → ' + trip.destination;
+    const row = node('div','','saved-row');
+    const info = node('div','');
+    const controls = node('div','','saved-actions');
+    const open = node('button','Open');
+    const remove = node('button','Remove');
+    open.type = 'button';
+    remove.type = 'button';
+    open.setAttribute('aria-label','Open ' + title);
+    remove.setAttribute('aria-label','Remove ' + title);
+    info.append(node('strong',title),node('p',travelModes[trip.mode].label + ' · ' + trip.stops.length + ' stops'));
+    open.addEventListener('click',() => openTrip(trip));
+    remove.addEventListener('click', () => {
+      try {
+        localStorage.setItem(storageKey,JSON.stringify(trips.filter((_,i) => i !== index)));
+        renderSavedTrips();
+        savedTripNote.textContent = 'Trip removed from this browser.';
+      } catch {
+        savedTripNote.textContent = 'Could not remove the saved trip.';
+      }
+    });
+    controls.append(open,remove);
+    row.append(info,controls);
+    return row;
+  }));
+  savedTripNote.textContent = trips.length ? 'Trips are saved in this browser.' : 'No saved trips yet.';
+}
+document.querySelector('#save-trip').addEventListener('click', () => {
+  if (!lastTrip) return;
+  savedTrips.open = true;
+  try {
+    const trips = readSavedTrips();
+    const tripToSave = alternatePaths[chosenPath]?.directCorridor ? {...lastTrip,custom:true,
+      stops:lastPlan.stops.slice(1,-1).map(stop => [stop.input ?? stop.name,stop.visit])} : lastTrip;
+    const previous = trips.filter(trip => JSON.stringify(trip) !== JSON.stringify(tripToSave));
+    localStorage.setItem(storageKey,JSON.stringify([tripToSave,...previous]));
+    renderSavedTrips();
+    savedTripNote.textContent = 'Trip saved in this browser.';
+  } catch {
+    savedTripNote.textContent = 'Could not save the trip in this browser.';
+  }
+});
+async function plan(preferredPath = -1) {
+  const now = new Date();
+  pending?.abort();
+  resetMapControls();
+  results.hidden = true;
+  tripLink.hidden = true;
+  const departureValue = departureInput.disabled ? '' : departureInput.value;
+  const departure = departureValue ? new Date(departureValue) : now;
+  if (departureValue && (!Number.isFinite(departure.getTime()) || departure < now)) {
+    tripOptions.open = true;
+    statusLine.className = 'error';
+    statusLine.textContent = 'Pick a future departure or clear the field to leave now.';
+    submit.disabled = false;
+    return;
+  }
+  const deadlineValue = deadlineInput.disabled ? '' : deadlineInput.value;
+  const deadline = deadlineValue ? new Date(deadlineValue) : null;
+  const query = new URLSearchParams(new FormData(form));
+  if (customStops.checked) {
+    const stops = Array.from(stopFields.children, row => {
+      const [place,visit] = row.querySelectorAll('input');
+      const name = place.value.trim();
+      const pin = /^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/.test(name);
+      return [place.dataset.pinnedName ?? (pin ? 'pin:' + name : name), Number(visit.value)];
+    });
+    if (stops.some(([name,visit]) => !name || !Number.isInteger(visit) || visit < 0 || visit > 720)) {
+      tripOptions.open = true;
+      statusLine.className = 'error';
+      statusLine.textContent = 'Enter a place and a visit time from 0 to 720 minutes for each stop.';
+      submit.disabled = false;
+      return;
+    }
+    query.set('stops', JSON.stringify(stops));
+  }
+  if (deadline) {
+    const budget = Math.floor((deadline - departure) / 60_000);
+    if (!Number.isFinite(budget) || budget < 0) {
+      tripOptions.open = true;
+      results.hidden = true;
+      statusLine.className = 'error';
+      statusLine.textContent = 'Choose an arrival time after your departure.';
+      submit.disabled = false;
+      return;
+    }
+    query.set('budget', budget);
+  }
+  const request = new AbortController();
+  pending = request;
+  submit.disabled = true;
+  results.hidden = true;
+  statusLine.className = '';
+  statusLine.textContent = 'Finding your route and checking sightseeing detours…';
+  try {
+    const data = await requestJson('/api/plan?' + query,'Raah could not reach the trip service. Please try again.',request.signal);
+    showPlan(data, departure, deadline);
+    lastPlan = data;
+    routeContext = {data,departure,deadline};
+    if (!data.scheduled) voiceGuide.setPaths(data,[],-1,false);
+    lastTrip = {
+      pickup:query.get('pickup'), destination:query.get('destination'),
+      mode:data.travelMode, departure:departureValue,
+      deadline:deadlineValue, style:query.get('mode'), custom:query.has('stops'),
+      stops:data.stops.slice(1,-1).map(stop => [stop.input ?? stop.name,stop.visit])
+    };
+    rememberTripOnPage();
+    tripLink.hidden = false;
+    statusLine.textContent = '';
+    if (!data.scheduled && data.geometry && window.L) loadPaths(preferredPath);
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    statusLine.className = 'error';
+    statusLine.textContent = error.message;
+  } finally {
+    if (pending === request) submit.disabled = false;
+  }
+}
+form.addEventListener('submit', event => {event.preventDefault(); plan();});
+document.querySelector('#swap').addEventListener('click', () => {[from.value,to.value] = [to.value,from.value];});
+document.querySelectorAll('[data-from]').forEach(button => button.addEventListener('click', () => {
+  from.value = button.dataset.from;
+  to.value = button.dataset.to;
+  customStops.checked = false;
+  stopFields.replaceChildren();
+  refreshStopEditor();
+  updateOptions();
+  plan();
+}));
+updateOptions();
+renderSavedTrips();
+const previousTrip = history.state?.raahTrip;
+if (previousTrip && performance.getEntriesByType('navigation')[0]?.type === 'back_forward') {
+  openTrip(previousTrip.trip,previousTrip.selectedPath,true);
+} else {
+  plan();
+}
+</script>
+</body>
+</html>
