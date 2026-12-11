@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /api/
+Sitemap: https://raah-uu0q.onrender.com/sitemap.xml
