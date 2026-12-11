@@ -108,7 +108,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 @media(max-width:650px){.fields{grid-template-columns:minmax(0,1fr) auto}.fields .submit,.fields .vehicle{grid-column:1/-1}}
 </style>
 <link rel="stylesheet" href="/dashboard.css?v=trip-navigation">
-<link rel="stylesheet" href="/raah-theme.css?v=1">
+<link rel="stylesheet" href="/raah-theme.css?v=2">
 <script src="/leaflet.js"></script>
 <script src="/voice-guide.js?v=20261209-route-names"></script>
 <script src="/trip-brief.js?v=travel-tools"></script>
@@ -130,7 +130,10 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <p class="hero-label">Road trip planner for India</p>
 <h1 id="home-title">Find a route worth <em>taking.</em></h1>
 <p>Compare routes, find places to stop, and work out what the trip will cost before you leave.</p>
+<div class="hero-actions">
 <a href="#planner" class="hero-link">Plan your trip <span aria-hidden="true">↓</span></a>
+<a href="#discover" class="hero-discover">Explore destinations <span aria-hidden="true">↗</span></a>
+</div>
 </div>
 <figure class="hero-photo">
 <img src="/western-ghats.webp" alt="A winding road through the green Western Ghats" width="1100" height="619" fetchpriority="high">
@@ -323,7 +326,13 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 </aside>
 </section>
 </main>
-<footer><div class="wrap">Routing and map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via OSRM and Valhalla. Location data also from <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a>. Place details from <a href="https://en.wikipedia.org/">Wikipedia</a>.</div></footer>
+<footer class="site-footer"><div class="wrap footer-content">
+<div class="footer-brand">
+<img src="/raah_logo.png?v=forest" alt="" width="52" height="52" loading="lazy">
+<span class="brand-name">Raah<span class="brand-dot">.</span></span>
+</div>
+<p>Routing and map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via OSRM and Valhalla. Location data also from <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a>. Place details from <a href="https://en.wikipedia.org/">Wikipedia</a>.</p>
+</div></footer>
 <script>
 const form = document.querySelector('form');
 const from = document.querySelector('#pickup');
@@ -1406,8 +1415,5 @@ if (sharedTrip) {
   plan();
 }
 </script>
-<p style="display:flex;justify-content:center;margin:20px 0">
-  <img src="/raah_logo.png?v=forest" alt="Raah" width="84" height="84" style="border-radius:12px">
-</p>
 </body>
 </html>
