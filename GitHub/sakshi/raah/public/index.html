@@ -108,6 +108,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 @media(max-width:650px){.fields{grid-template-columns:minmax(0,1fr) auto}.fields .submit,.fields .vehicle{grid-column:1/-1}}
 </style>
 <link rel="stylesheet" href="/dashboard.css?v=trip-navigation">
+<link rel="stylesheet" href="/raah-theme.css?v=1">
 <script src="/leaflet.js"></script>
 <script src="/voice-guide.js?v=20261209-route-names"></script>
 <script src="/trip-brief.js?v=travel-tools"></script>
@@ -119,16 +120,25 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <nav class="site-nav" aria-label="Raah navigation">
 <a class="jump" href="#planner">Planner</a>
 <a class="jump" id="trip-link" href="#results" hidden>Route</a>
+<a class="jump" href="#discover">Discover</a>
 <a class="jump" id="saved-link" href="#saved-trips">Saved trips</a>
 </nav>
 </div></header>
 <main class="wrap">
-<section class="intro">
-<div class="hero-route" aria-hidden="true"><div class="hero-arc"></div></div>
-<h1>Plan an India <em>road trip.</em></h1>
-<p>Pick where you’re going. Raah helps you compare routes, find stops along the way, and work out the cost before you leave.</p>
+<section class="intro" aria-labelledby="home-title">
+<div class="hero-copy">
+<p class="hero-label">Road trip planner for India</p>
+<h1 id="home-title">Find a route worth <em>taking.</em></h1>
+<p>Compare routes, find places to stop, and work out what the trip will cost before you leave.</p>
+<a href="#planner" class="hero-link">Plan your trip <span aria-hidden="true">↓</span></a>
+</div>
+<figure class="hero-photo">
+<img src="/western-ghats.webp" alt="A winding road through the green Western Ghats" width="1100" height="619" fetchpriority="high">
+<figcaption>Western Ghats · <a href="https://commons.wikimedia.org/wiki/File:Western_ghat_road.jpg">Microrao</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Cropped</figcaption>
+</figure>
 </section>
-<form id="planner">
+<form id="planner" aria-labelledby="planner-heading">
+<h2 id="planner-heading" tabindex="-1"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7.5" stroke-linecap="round"/></svg> Plan a route</h2>
 <div class="fields">
 <label>Starting point<input id="pickup" name="pickup" value="New Delhi" placeholder="Enter a city or address" required maxlength="140"></label>
 <button type="button" class="swap" id="swap" aria-label="Swap starting point and destination">⇄</button>
@@ -154,7 +164,6 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 </div></div>
 </details>
 </form>
-<div class="samples">Popular routes <button type="button" data-from="Nagpur" data-to="Pune">Nagpur → Pune</button><button type="button" data-from="New Delhi" data-to="Agra">Delhi → Agra</button><button type="button" data-from="Mumbai" data-to="Pune">Mumbai → Pune</button><button type="button" data-from="Bengaluru" data-to="Mysuru">Bengaluru → Mysuru</button></div>
 <details class="saved-trips" id="saved-trips"><summary>Saved trips</summary>
 <div id="saved-trip-list"></div><p class="note" id="saved-trip-note" role="status">Trips are saved in this browser.</p>
 </details>
@@ -291,6 +300,27 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <input id="share-url" aria-label="Trip link" readonly hidden>
 <p class="note" id="summary"></p>
 <p class="note" id="estimate-note">Departure uses your device time when you plan the trip. Check opening hours and live traffic before leaving.</p>
+</section>
+<section class="discover" id="discover" aria-labelledby="destinations-heading">
+<div class="destination-column">
+<h2 id="destinations-heading">Featured destinations</h2>
+<p>Choose a route to fill the planner and compare your options.</p>
+<ul class="destination-list">
+<li><button type="button" data-from="New Delhi" data-to="Jaipur"><strong>Jaipur</strong><span>From New Delhi · Forts and old-city stops</span><span class="route-arrow" aria-hidden="true">↗</span></button></li>
+<li><button type="button" data-from="Mumbai" data-to="Pune"><strong>Pune</strong><span>From Mumbai · A drive through the ghats</span><span class="route-arrow" aria-hidden="true">↗</span></button></li>
+<li><button type="button" data-from="Bengaluru" data-to="Mysuru"><strong>Mysuru</strong><span>From Bengaluru · Palaces and heritage stops</span><span class="route-arrow" aria-hidden="true">↗</span></button></li>
+</ul>
+</div>
+<aside class="detour" aria-labelledby="detour-heading">
+<svg viewBox="0 0 160 80" width="160" height="80" class="detour-art" fill="none" aria-hidden="true">
+  <path d="M4 65 53 16 76 40 95 23 150 65M37 32l16 12 12-13M84 34l11 8 11-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 72h45c19 0 14-20 32-20h38" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/><circle cx="138" cy="52" r="4" fill="currentColor"/>
+</svg>
+<h2 id="detour-heading">Discover hidden places</h2>
+<h3>Chand Baori, Abhaneri</h3>
+<p>Add this historic stepwell to a Delhi–Jaipur trip. Raah will include the detour and a 40-minute visit in your timetable.</p>
+<button type="button" data-from="New Delhi" data-to="Jaipur" data-stop="Chand Baori">Plan via Chand Baori <span aria-hidden="true">↗</span></button>
+</aside>
 </section>
 </main>
 <footer><div class="wrap">Routing and map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via OSRM and Valhalla. Location data also from <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a>. Place details from <a href="https://en.wikipedia.org/">Wikipedia</a>.</div></footer>
@@ -1313,9 +1343,9 @@ async function plan(preferredPath = -1) {
   submit.disabled = true;
   results.hidden = true;
   statusLine.className = '';
-  statusLine.textContent = 'Finding routes and places to stop…';
+  statusLine.textContent = 'Looking for routes from ' + from.value.trim() + ' to ' + to.value.trim() + '…';
   try {
-    const data = await requestJson('/api/plan?' + query,'Raah could not reach the trip service. Please try again.',request.signal);
+    const data = await requestJson('/api/plan?' + query,'Couldn’t load this route. Check your connection and try again.',request.signal);
     showPlan(data, departure, deadline);
     lastPlan = data;
     routeContext = {data,departure,deadline};
@@ -1349,11 +1379,20 @@ document.querySelector('#swap').addEventListener('click', () => {[from.value,to.
 document.querySelectorAll('[data-from]').forEach(button => button.addEventListener('click', () => {
   from.value = button.dataset.from;
   to.value = button.dataset.to;
-  customStops.checked = false;
+  travelSelect.value = 'car';
+  departureInput.value = '';
+  deadlineInput.value = '';
+  customStops.checked = Boolean(button.dataset.stop);
   stopFields.replaceChildren();
+  if (button.dataset.stop) {
+    addStopField(button.dataset.stop,40);
+    tripOptions.open = true;
+  }
   refreshStopEditor();
   updateOptions();
-  plan();
+  document.querySelector('#planner-heading').focus({preventScroll:true});
+  form.scrollIntoView({block:'start'});
+  form.requestSubmit();
 }));
 updateOptions();
 renderSavedTrips();
