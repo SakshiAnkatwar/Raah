@@ -108,7 +108,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 @media(max-width:650px){.fields{grid-template-columns:minmax(0,1fr) auto}.fields .submit,.fields .vehicle{grid-column:1/-1}}
 </style>
 <link rel="stylesheet" href="/dashboard.css?v=trip-navigation">
-<link rel="stylesheet" href="/raah-theme.css?v=2">
+<link rel="stylesheet" href="/raah-theme.css?v=3">
 <script src="/leaflet.js"></script>
 <script src="/voice-guide.js?v=20261209-route-names"></script>
 <script src="/trip-brief.js?v=travel-tools"></script>
@@ -118,21 +118,21 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <header><div class="wrap">
 <span class="brand"><span class="brand-mark" aria-hidden="true"><span class="brand-trail"></span></span><span class="brand-name">Raah<span class="brand-dot">.</span></span></span>
 <nav class="site-nav" aria-label="Raah navigation">
-<a class="jump" href="#planner">Planner</a>
-<a class="jump" id="trip-link" href="#results" hidden>Route</a>
-<a class="jump" href="#discover">Discover</a>
-<a class="jump" id="saved-link" href="#saved-trips">Saved trips</a>
+<a class="jump" href="#route" data-open-screen="route" aria-current="page">Route</a>
+<a class="jump" href="#discover" data-open-screen="discover">Discover</a>
+<a class="jump" href="#saved-trips" data-open-screen="saved-trips">Saved Trips</a>
 </nav>
 </div></header>
 <main class="wrap">
+<div id="route" data-screen="route">
 <section class="intro" aria-labelledby="home-title">
 <div class="hero-copy">
 <p class="hero-label">Road trip planner for India</p>
-<h1 id="home-title">Find a route worth <em>taking.</em></h1>
+<h1 id="home-title" tabindex="-1">Find a route worth <em>taking.</em></h1>
 <p>Compare routes, find places to stop, and work out what the trip will cost before you leave.</p>
 <div class="hero-actions">
 <a href="#planner" class="hero-link">Plan your trip <span aria-hidden="true">↓</span></a>
-<a href="#discover" class="hero-discover">Explore destinations <span aria-hidden="true">↗</span></a>
+<a href="#discover" class="hero-discover" data-open-screen="discover">Explore destinations <span aria-hidden="true">↗</span></a>
 </div>
 </div>
 <figure class="hero-photo">
@@ -167,9 +167,6 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 </div></div>
 </details>
 </form>
-<details class="saved-trips" id="saved-trips"><summary>Saved trips</summary>
-<div id="saved-trip-list"></div><p class="note" id="saved-trip-note" role="status">Trips are saved in this browser.</p>
-</details>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="results" aria-labelledby="trip-title" hidden>
 <div class="result-head"><h2 id="trip-title"></h2><div class="result-actions">
@@ -304,9 +301,10 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <p class="note" id="summary"></p>
 <p class="note" id="estimate-note">Departure uses your device time when you plan the trip. Check opening hours and live traffic before leaving.</p>
 </section>
-<section class="discover" id="discover" aria-labelledby="destinations-heading">
+</div>
+<section class="discover" id="discover" data-screen="discover" aria-labelledby="destinations-heading" hidden>
 <div class="destination-column">
-<h2 id="destinations-heading">Featured destinations</h2>
+<h2 id="destinations-heading" tabindex="-1">Featured destinations</h2>
 <p>Choose a route to fill the planner and compare your options.</p>
 <ul class="destination-list">
 <li><button type="button" data-from="New Delhi" data-to="Jaipur"><strong>Jaipur</strong><span>From New Delhi · Forts and old-city stops</span><span class="route-arrow" aria-hidden="true">↗</span></button></li>
@@ -325,10 +323,16 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <button type="button" data-from="New Delhi" data-to="Jaipur" data-stop="Chand Baori">Plan via Chand Baori <span aria-hidden="true">↗</span></button>
 </aside>
 </section>
+<section class="saved-trips saved-screen" id="saved-trips" data-screen="saved-trips" aria-labelledby="saved-heading" hidden>
+<h2 id="saved-heading" tabindex="-1">Saved trips</h2>
+<div id="saved-trip-list"></div>
+<p class="note" id="saved-trip-note" role="status"></p>
+<a href="#route" data-open-screen="route">Plan a route</a>
+</section>
 </main>
 <footer class="site-footer"><div class="wrap footer-content">
 <div class="footer-brand">
-<img src="/raah_logo.png?v=forest" alt="" width="52" height="52" loading="lazy">
+<img src="/raah_logo.png?v=sa" alt="" width="52" height="52" loading="lazy">
 <span class="brand-name">Raah<span class="brand-dot">.</span></span>
 </div>
 <p>Routing and map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via OSRM and Valhalla. Location data also from <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a>. Place details from <a href="https://en.wikipedia.org/">Wikipedia</a>.</p>
@@ -348,7 +352,6 @@ const addStop = document.querySelector('#add-stop');
 const tripOptions = document.querySelector('#trip-options');
 const departureInput = document.querySelector('#depart-at');
 const deadlineInput = document.querySelector('#arrive-by');
-const savedTrips = document.querySelector('#saved-trips');
 const savedTripList = document.querySelector('#saved-trip-list');
 const savedTripNote = document.querySelector('#saved-trip-note');
 const storageKey = 'raah.saved-trips.v1';
@@ -1160,8 +1163,48 @@ function showPlan(data, departure, deadline) {
   showMap(data.geometry, stops);
 }
 let pending;
-const tripLink = document.querySelector('#trip-link');
-document.querySelector('#saved-link').addEventListener('click',() => {savedTrips.open = true;});
+const screens = [...document.querySelectorAll('[data-screen]')];
+const screenLinks = [...document.querySelectorAll('[data-open-screen]')];
+const screenHeadings = {route:'home-title',discover:'destinations-heading','saved-trips':'saved-heading'};
+let activeScreen;
+
+function showScreen(name, moveFocus = false) {
+  const changed = activeScreen !== name;
+  activeScreen = name;
+  screens.forEach(screen => screen.hidden = screen.dataset.screen !== name);
+  screenLinks.forEach(link => {
+    if (!link.closest('.site-nav')) return;
+    if (link.dataset.openScreen === name) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
+  if (changed && name === 'route' && routeMap && !results.hidden) {
+    requestAnimationFrame(() => {
+      if (activeScreen === 'route') routeMap.invalidateSize({pan:false,animate:false});
+    });
+  }
+  if (moveFocus) {
+    document.getElementById(screenHeadings[name]).focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+
+function navigateScreen(name, moveFocus = true) {
+  if (location.hash !== '#' + name) history.pushState(null,'','#' + name);
+  showScreen(name,moveFocus);
+}
+
+function screenFromHash() {
+  const name = location.hash.slice(1);
+  return Object.hasOwn(screenHeadings,name) ? name : 'route';
+}
+
+screenLinks.forEach(link => link.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  navigateScreen(link.dataset.openScreen);
+}));
+window.addEventListener('hashchange',() => showScreen(screenFromHash()));
+showScreen(screenFromHash());
 function rememberTripOnPage() {
   if (!lastTrip) return;
   try {
@@ -1268,7 +1311,12 @@ function renderSavedTrips() {
     open.setAttribute('aria-label','Open ' + title);
     remove.setAttribute('aria-label','Remove ' + title);
     info.append(node('strong',title),node('p',travelModes[trip.mode].label + ' · ' + trip.stops.length + ' stops'));
-    open.addEventListener('click',() => openTrip(trip,trip.path ?? -1,Boolean(trip.style)));
+    open.addEventListener('click',() => {
+      navigateScreen('route',false);
+      document.querySelector('#planner-heading').focus({preventScroll:true});
+      form.scrollIntoView({block:'start'});
+      openTrip(trip,trip.path ?? -1,Boolean(trip.style));
+    });
     remove.addEventListener('click', () => {
       try {
         localStorage.setItem(storageKey,JSON.stringify(trips.filter((_,i) => i !== index)));
@@ -1286,7 +1334,6 @@ function renderSavedTrips() {
 }
 document.querySelector('#save-trip').addEventListener('click', () => {
   if (!lastTrip) return;
-  savedTrips.open = true;
   try {
     const trips = readSavedTrips();
     const trip = tripForCurrentPath();
@@ -1295,8 +1342,9 @@ document.querySelector('#save-trip').addEventListener('click', () => {
     localStorage.setItem(storageKey,JSON.stringify([tripToSave,...previous]));
     renderSavedTrips();
     savedTripNote.textContent = 'Trip saved in this browser.';
+    navigateScreen('saved-trips');
   } catch {
-    savedTripNote.textContent = 'Could not save the trip in this browser.';
+    document.querySelector('#share-status').textContent = 'Could not save the trip in this browser.';
   }
 });
 async function plan(preferredPath = -1) {
@@ -1306,7 +1354,6 @@ async function plan(preferredPath = -1) {
   document.querySelector('#share-status').textContent = '';
   resetMapControls();
   results.hidden = true;
-  tripLink.hidden = true;
   const departureValue = departureInput.disabled ? '' : departureInput.value;
   const departure = departureValue ? new Date(departureValue) : now;
   if (departureValue && (!Number.isFinite(departure.getTime()) || departure < now)) {
@@ -1366,7 +1413,6 @@ async function plan(preferredPath = -1) {
       stops:data.stops.slice(1,-1).map(stop => [stop.input ?? stop.name,stop.visit])
     };
     rememberTripOnPage();
-    tripLink.hidden = false;
     statusLine.textContent = '';
     if (!data.scheduled && data.geometry && window.L) loadPaths(preferredPath);
   } catch (error) {
@@ -1399,6 +1445,7 @@ document.querySelectorAll('[data-from]').forEach(button => button.addEventListen
   }
   refreshStopEditor();
   updateOptions();
+  navigateScreen('route',false);
   document.querySelector('#planner-heading').focus({preventScroll:true});
   form.scrollIntoView({block:'start'});
   form.requestSubmit();
@@ -1411,7 +1458,7 @@ if (sharedTrip) {
   openTrip(sharedTrip.trip,sharedTrip.path,true);
 } else if (previousTrip && validTrip(previousTrip.trip) && performance.getEntriesByType('navigation')[0]?.type === 'back_forward') {
   openTrip(previousTrip.trip,previousTrip.selectedPath,true);
-} else if (!location.hash.startsWith('#trip=')) {
+} else if (activeScreen === 'route' && !location.hash.startsWith('#trip=')) {
   plan();
 }
 </script>
