@@ -125,17 +125,17 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <main class="wrap">
 <section class="intro">
 <div class="hero-route" aria-hidden="true"><div class="hero-arc"></div></div>
-<h1><span class="headline-setup">Forget love at first sight.</span> <em>How about the right destination on the <span class="headline-accent">first click?</span></em></h1>
-<p>Map your route, discover places worth stopping for, and build a timetable for the trip.</p>
+<h1>Plan an India <em>road trip.</em></h1>
+<p>Pick where you’re going. Raah helps you compare routes, find stops along the way, and work out the cost before you leave.</p>
 </section>
 <form id="planner">
 <div class="fields">
-<label>Starting spot<input id="pickup" name="pickup" value="New Delhi" placeholder="City or address" required maxlength="140"></label>
-<button type="button" class="swap" id="swap" aria-label="Swap starting spot and destination">⇄</button>
-<label>Destination<input id="destination" name="destination" value="Jaipur" placeholder="City or address" required maxlength="140"></label>
+<label>Starting point<input id="pickup" name="pickup" value="New Delhi" placeholder="Enter a city or address" required maxlength="140"></label>
+<button type="button" class="swap" id="swap" aria-label="Swap starting point and destination">⇄</button>
+<label>Destination<input id="destination" name="destination" value="Jaipur" placeholder="Enter a city or address" required maxlength="140"></label>
 <div class="vehicle"><label for="travel-mode">Travel by</label>
 <select id="travel-mode" name="travelMode"><option value="car">Car</option><option value="bus">Bus</option><option value="coach">Private travels (coach)</option><option value="train">Train</option><option value="motorcycle">Motorcycle</option><option value="bicycle">Bicycle</option><option value="walking">Walking</option></select></div>
-<button class="submit" type="submit">Plan my trip →</button>
+<button class="submit" type="submit">Plan route →</button>
 </div>
 <details class="trip-options" id="trip-options"><summary>Trip options</summary>
 <div class="preferences">
@@ -148,13 +148,13 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #164b780e}
 <div class="route-editor">
 <label><input id="custom-stops" type="checkbox">Customize stops</label>
 <div id="stop-editor" hidden>
-<p class="note">Add, remove or reorder stops, then select Plan my trip.</p>
+<p class="note">Add, remove or reorder stops, then select Plan route.</p>
 <div id="stop-fields"></div>
 <button type="button" id="add-stop">+ Add stop</button>
 </div></div>
 </details>
 </form>
-<div class="samples">Try a trip <button type="button" data-from="Nagpur" data-to="Pune">Nagpur → Pune</button><button type="button" data-from="New Delhi" data-to="Agra">Delhi → Agra</button><button type="button" data-from="Mumbai" data-to="Pune">Mumbai → Pune</button><button type="button" data-from="Bengaluru" data-to="Mysuru">Bengaluru → Mysuru</button></div>
+<div class="samples">Popular routes <button type="button" data-from="Nagpur" data-to="Pune">Nagpur → Pune</button><button type="button" data-from="New Delhi" data-to="Agra">Delhi → Agra</button><button type="button" data-from="Mumbai" data-to="Pune">Mumbai → Pune</button><button type="button" data-from="Bengaluru" data-to="Mysuru">Bengaluru → Mysuru</button></div>
 <details class="saved-trips" id="saved-trips"><summary>Saved trips</summary>
 <div id="saved-trip-list"></div><p class="note" id="saved-trip-note" role="status">Trips are saved in this browser.</p>
 </details>
@@ -710,7 +710,7 @@ function addNearbyStop(place, coordinates, status = nearbyStatus) {
   const row = addStopField(name,place.visit ?? (place.group === 'food' ? 40 : 0));
   if (next) stopFields.insertBefore(row,next);
   refreshStopEditor();
-  status.textContent = place.name + ' added. Check your visit time under Trip options, then select Plan my trip.';
+  status.textContent = place.name + ' added. Check your visit time under Trip options, then select Plan route.';
 }
 
 async function loadNearbyPlaces() {
@@ -733,7 +733,7 @@ async function loadNearbyPlaces() {
     if (nearbyRequest !== request) return;
     nearbyLoaded = true;
     nearbyStatus.textContent = (hasRoute ? 'Listings near sampled sections of the route.' : 'Listings near the destination.') +
-      ' Check hours and availability directly.';
+      ' Check opening hours before you go.';
     nearbyList.replaceChildren(...[['food','Restaurants & cafés'],['stay','Hotels & stays'],['health','Hospitals']].map(([group,title]) => {
       const section = node('section','');
       section.append(node('h4',title));
@@ -845,7 +845,7 @@ async function loadPaths(preferredPath = -1) {
   voiceGuide.setPaths(data,alternatePaths,chosenPath,true);
   finishPinning();
   pathButton.disabled = true;
-  setPathStatus('Looking for alternate roads between your stops…');
+  setPathStatus('Comparing alternate routes…');
   const query = new URLSearchParams({travelMode:data.travelMode,points:JSON.stringify(data.stops.map(stop => stop.point))});
   if (!data.custom) query.set('corridors','1');
   try {
@@ -1313,7 +1313,7 @@ async function plan(preferredPath = -1) {
   submit.disabled = true;
   results.hidden = true;
   statusLine.className = '';
-  statusLine.textContent = 'Finding your route and checking sightseeing detours…';
+  statusLine.textContent = 'Finding routes and places to stop…';
   try {
     const data = await requestJson('/api/plan?' + query,'Raah could not reach the trip service. Please try again.',request.signal);
     showPlan(data, departure, deadline);
