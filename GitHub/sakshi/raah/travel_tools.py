@@ -1,12 +1,15 @@
 """Optional travel data and AI integrations for Raah."""
 import json
+import logging
 import os
 from functools import lru_cache
 from threading import Lock
 from time import monotonic
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+LOGGER = logging.getLogger(__name__)
 AI_LOCK = Lock()
 AI_INTERVAL = 15
 last_ai_request = -AI_INTERVAL
@@ -70,10 +73,36 @@ def travel_ai(payload):
         "input": json.dumps({"trip": context, "traveller": prompt}, ensure_ascii=False),
         "max_output_tokens": 1300,
     }).encode())
-    with urlopen(request, timeout=24) as response:
-        data = json.load(response)
+    try:
+        with urlopen(request, timeout=24) as response:
+            data = json.load(response)
+    except HTTPError as error:
+        return ai_provider_error(error)
+    except (TimeoutError, URLError):
+        LOGGER.warning("Travel AI provider connection failed or timed out.")
+        return 502, {"error": "The AI provider could not be reached. Try again in a moment."}
+    except ValueError:
+        return 502, {"error": "The AI provider returned an unreadable reply. Please retry."}
     answer = "\n".join(part["text"] for item in data.get("output", []) if item.get("type") == "message"
                        for part in item.get("content", []) if part.get("type") == "output_text").strip()
     if not answer or data.get("status") != "completed":
         raise OSError("No complete AI response.")
     return 200, {"answer": answer}
+
+
+def ai_provider_error(error):
+    with error:
+        try:
+            code = json.loads(error.read(8192)).get("error", {}).get("code")
+        except (ValueError, AttributeError):
+            code = None
+    LOGGER.warning("Travel AI provider returned HTTP %s.", error.code)
+    if code in ("insufficient_quota", "billing_hard_limit_reached"):
+        return 503, {"error": "AI usage is paused. The site owner needs to check API credits or the spend limit."}
+    if error.code == 401:
+        return 503, {"error": "The AI provider rejected the API key. The site owner needs to update it in Render."}
+    if error.code in (403, 404):
+        return 503, {"error": "The AI model is unavailable to this project. The site owner needs to check model access and key permissions."}
+    if error.code == 429:
+        return 429, {"error": "The AI provider is busy. Wait a moment and try again."}
+    return 502, {"error": "The AI provider couldn’t complete this request. Please try again."}
