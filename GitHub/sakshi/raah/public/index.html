@@ -149,7 +149,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 <div class="fields">
 <div class="origin"><div class="origin-bar"><label for="pickup">Starting point</label>
 <button id="locate" type="button" aria-label="Use current location" title="Use current location">
-<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4"/></svg>Locate me</button></div>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4"/></svg>Current location</button></div>
 <input id="pickup" name="pickup" placeholder="Enter starting point" required maxlength="140"></div>
 <button type="button" class="swap" id="swap" aria-label="Swap starting spot and destination">⇄</button>
 <label>Destination<input id="destination" name="destination" placeholder="Enter destination" required maxlength="140"></label>
@@ -371,15 +371,15 @@ locButton.onclick=()=>{
   navigator.geolocation.getCurrentPosition(({coords})=>{
     if(seq!==geoSeq)return;
     locButton.disabled=false;
-    const point=coords.latitude.toFixed(3)+', '+coords.longitude.toFixed(3);
+    const point=coords.latitude+', '+coords.longitude;
     from.value=point;
     from.dispatchEvent(new Event('input',{bubbles:true}));
-    geoMessage('Approximate location added. Planning uses these coordinates. Saved trips and shared links include them. Edit the starting point to use a city instead.');
+    geoMessage('Current location added. Estimated accuracy ±' + Math.ceil(coords.accuracy) + ' m. Saved trips and shared links include these coordinates.');
   },error=>{
     if(seq!==geoSeq)return;
     locButton.disabled=false;
     geoMessage(error.code===1?'Location access is off. Allow it in site settings or enter a starting point.':'Could not locate you. Try again or enter your starting point.');
-  },{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 };
 const to = document.querySelector('#destination');
 const statusLine = document.querySelector('#status');
@@ -1620,7 +1620,7 @@ document.querySelector('#share-trip').addEventListener('click', async () => {
     status.textContent = 'This trip has details that cannot be shared as a link. Use Copy itinerary in Trip brief.';
     return;
   }
-  if([trip.pickup,trip.destination].some(x=>/^-?\d+\.\d+,/.test(x)) && !confirm('This trip link includes your approximate coordinates. Copy the link?')) return;
+  if([trip.pickup,trip.destination].some(x=>/^-?\d+(?:\.\d+)?,/.test(x)) && !confirm('This trip link includes your precise location coordinates. Copy the link?')) return;
   const path = trip === lastTrip ? chosenPath : -1;
   const url = new URL(location.href);
   url.hash = 'trip=' + encodeURIComponent(JSON.stringify({trip,path}));

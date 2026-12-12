@@ -2,7 +2,7 @@
 
 [Open Raah](https://raah-uu0q.onrender.com/)
 
-Compare routes, choose stops and split the cost of a trip. Start with a place name or choose **Locate me** to fill the starting point with approximate coordinates.
+Compare routes, choose stops and split the cost of a trip. Start with a place name or choose **Current location** to fill the starting point with a fresh high-accuracy device reading when available.
 
 ![Raah trip planner](docs/planner.jpg)
 
