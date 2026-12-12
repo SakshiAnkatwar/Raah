@@ -1,4 +1,4 @@
-function createTripBrief(duration, onBudget) {
+function createTripBrief(duration) {
   const panel = document.querySelector('#trip-brief');
   const budgetPanel = document.querySelector('#brief-budget');
   const fuelEstimate = document.querySelector('#fuel-estimate');
@@ -10,60 +10,92 @@ function createTripBrief(duration, onBudget) {
   const mileageInput = document.querySelector('#budget-mileage');
   const priceInput = document.querySelector('#budget-price');
   const otherInput = document.querySelector('#budget-other');
-  const journeyInput = document.querySelector('#budget-journey');
-  const expenses = ['budget-stay','budget-meals','budget-buffer'].map(id => document.getElementById(id));
-  const [stayInput, mealsInput, bufferInput] = expenses;
+  const foodInput = document.querySelector('#budget-food');
+  const hotelInput = document.querySelector('#budget-hotel');
+  const nightsInput = document.querySelector('#budget-nights');
+  const actualInput = document.querySelector('#budget-actual');
+  const amount = input => input.valueAsNumber || 0;
+  const actualSpend = () => actualInput.value && actualInput.validity.valid ? amount(actualInput) : null;
   const peopleInput = document.querySelector('#budget-people');
   const totalInput = document.querySelector('#budget-total');
   const money = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2});
   const clock = new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short'});
   let active;
   let fuelMode;
+  let tripKey;
+  const tollBox = document.querySelector('#toll-box');
+  const tollLine = document.querySelector('#toll-line');
+  let priorShape,priorMode;
+  function updateTollLabel() {
+    const entered=otherInput.value!=='' && otherInput.validity.valid;
+    tollLine.textContent=entered?'Manual tolls · '+money.format(otherInput.valueAsNumber):'Tolls not included';
+    document.querySelector('#edit-tolls').textContent=entered?'Edit tolls':'Enter tolls';
+  }
+  function setTolls(data) {
+    tollBox.hidden=otherInput.parentElement.hidden=!['car','motorcycle'].includes(data.travelMode);
+    if(data.geometry!==priorShape || data.travelMode!==priorMode) otherInput.value='';
+    priorShape=data.geometry;
+    priorMode=data.travelMode;
+    updateTollLabel();
+  }
+  otherInput.addEventListener('input',updateTollLabel);
+  document.querySelector('#edit-tolls').onclick=()=>{
+    panel.open=true;
+    otherInput.focus({preventScroll:true});
+    otherInput.scrollIntoView({block:'center'});
+  };
+
 
   function showBudget(data) {
     shares.hidden = true;
     shareList.replaceChildren();
-    if (!totalInput.validity.valid || !peopleInput.validity.valid || !peopleInput.value) {
-      budgetStatus.textContent = 'Enter a valid budget and number of travellers.';
+    const motor = !fuelEstimate.hidden;
+    const inputs = [totalInput,peopleInput,otherInput,foodInput,hotelInput,nightsInput,actualInput];
+    if (motor) inputs.push(mileageInput,priceInput);
+    if (inputs.some(input => !input.validity.valid) || !peopleInput.value) {
+      budgetStatus.textContent = 'Check the amounts and traveller count.';
       return '';
-    }
-    const budgetEntered = Boolean(totalInput.value);
-    const fuelAvailable = !fuelEstimate.hidden;
-    const fuelRequested = fuelAvailable && Boolean(mileageInput.value || priceInput.value);
-    const extras = [...expenses, ...(fuelAvailable ? [otherInput] : [])];
-    if (extras.some(input => !input.validity.valid) ||
-        (fuelRequested && [mileageInput,priceInput].some(input => !input.value || !input.validity.valid))) {
-      budgetStatus.textContent = 'Enter valid costs, mileage and fuel price.';
-      return '';
-    }
-    const cost = input => input.valueAsNumber || 0;
-    const litres = fuelRequested ? data.km * Number(journeyInput.value) / mileageInput.valueAsNumber : 0;
-    const fuel = litres * cost(priceInput);
-    const estimates = fuel + (fuelAvailable ? cost(otherInput) : 0) + cost(stayInput) + cost(mealsInput);
-    const contingency = estimates * cost(bufferInput) / 100;
-    const hasEstimate = fuelRequested || extras.some(input => input !== bufferInput && input.value !== '');
-    if (!budgetEntered && !hasEstimate) {
-      budgetStatus.textContent = 'Enter a total budget or add trip expenses to calculate an estimate.';
-      return '';
-    }
-    const estimate = estimates + contingency;
-    const total = hasEstimate ? estimate : cost(totalInput);
-    const details = [];
-    if (fuelRequested) details.push(litres.toFixed(1) + ' L fuel · ' + money.format(fuel));
-    if (contingency) details.push(money.format(contingency) + ' contingency');
-    if (hasEstimate && budgetEntered) {
-      const gap = cost(totalInput) - estimate;
-      details.push(money.format(Math.abs(gap)) + (gap >= 0 ? ' under budget' : ' over budget'));
     }
     const people = peopleInput.valueAsNumber;
+    const fuelReady = motor && mileageInput.value && priceInput.value;
+    const fuel = fuelReady ? data.km / amount(mileageInput) * amount(priceInput) : 0;
+    const tolls = amount(otherInput);
+    const food = amount(foodInput) * people;
+    const hotel = amount(hotelInput) * amount(nightsInput);
+    const hasEstimate = fuelReady || [otherInput,foodInput,hotelInput].some(input => input.value);
+    const estimate = fuel + tolls + food + hotel;
+    const budgetEntered = Boolean(totalInput.value);
+    const total = budgetEntered ? amount(totalInput) : estimate;
     const paise = Math.round(total * 100);
-    if (!Number.isSafeInteger(paise) || !Number.isSafeInteger(people)) {
-      budgetStatus.textContent = 'Enter a smaller budget and traveller count.';
+    if (!Number.isSafeInteger(paise) || !Number.isSafeInteger(people) || !Number.isSafeInteger(Math.round(estimate * 100))) {
+      budgetStatus.textContent = 'Enter smaller amounts and traveller count.';
       return '';
     }
-    details.unshift(money.format(paise / 100) + (hasEstimate ? ' estimated total' : ' total budget'));
-    budgetStatus.textContent = details.join(' · ');
-    onBudget(money.format(paise / (100 * people)));
+    const linesForBudget = [];
+    if(motor && otherInput.value==='') linesForBudget.push('Tolls not included');
+    if (hasEstimate) {
+      const costs = [
+        fuelReady ? 'Fuel ' + money.format(fuel) : '',
+        otherInput.value ? 'Tolls ' + money.format(tolls) : '',
+        foodInput.value ? 'Food ' + money.format(food) : '',
+        hotelInput.value ? 'Hotel ' + money.format(hotel) : ''
+      ].filter(Boolean);
+      const partial = (motor && (!otherInput.value || !fuelReady)) || (hotelInput.value && !amount(nightsInput)) || data.scheduled;
+      linesForBudget.push(money.format(estimate) + (partial ? ' partial estimate' : ' estimated total') + ' · ' + costs.join(' · '));
+    }
+    if (budgetEntered && hasEstimate) linesForBudget.push(money.format(Math.abs(total-estimate)) + (estimate > total ? ' over budget' : ' left after listed costs'));
+    if (budgetEntered) linesForBudget.push(money.format(total) + ' trip budget');
+    const actual = actualSpend();
+    if (actual !== null) {
+      const reference = hasEstimate ? estimate : budgetEntered ? total : null;
+      const gap = reference === null ? null : Math.round((actual - reference) * 100) / 100;
+      const label = hasEstimate ? 'estimate' : 'budget';
+      const comparison = gap === null ? '' : gap === 0 ? ' · Matches the ' + label :
+        ' · ' + money.format(Math.abs(gap)) + (gap > 0 ? ' over the ' : ' under the ') + label;
+      linesForBudget.push(money.format(actual) + ' actual spend' + comparison);
+    }
+    budgetStatus.textContent = linesForBudget.join('. ') || 'Enter expected costs or a total trip budget.';
+    if (!hasEstimate && !budgetEntered) return linesForBudget.join('. ');
 
     const base = Math.floor(paise / people);
     const remainder = paise % people;
@@ -121,19 +153,21 @@ function createTripBrief(duration, onBudget) {
       lines.push('', 'Trip times are estimates.');
     }
     const budget = showBudget(data);
-    if (!budget) onBudget('');
     if (budget) lines.push('',budget);
     text.value = lines.join('\n');
   }
 
   function setPlan(data,label,departure,deadline,links) {
+    const nextKey = JSON.stringify([data.travelMode,data.stops[0].point,data.stops.at(-1).point]);
+    if (tripKey && tripKey !== nextKey) for (const field of budgetFields) field.value=field.defaultValue;
+    tripKey = nextKey;
+    setTolls(data);
     active = {data,label,departure,deadline,links};
     const mode = data.travelMode;
     const motor = mode === 'car' || mode === 'motorcycle';
     fuelEstimate.hidden = !motor;
     if (motor && fuelMode && fuelMode !== mode) {
       mileageInput.value = '';
-      otherInput.value = '';
     }
     if (motor) fuelMode = mode;
     status.textContent = '';
@@ -167,5 +201,20 @@ function createTripBrief(duration, onBudget) {
     setTimeout(() => URL.revokeObjectURL(url),1000);
     status.textContent = 'Itinerary download started.';
   });
-  return {setPlan};
+  const budgetFields=[totalInput,peopleInput,foodInput,hotelInput,nightsInput,actualInput,mileageInput,priceInput];
+  function getBudget() {
+    const saved=Object.fromEntries(budgetFields.map(input=>[input.id,input.value]));
+    if(!tollBox.hidden && otherInput.value!=='') saved.manualToll=otherInput.value;
+    return saved;
+  }
+  function restoreBudget(saved) {
+    for(const input of budgetFields) input.value=saved[input.id]??input.defaultValue;
+    if(saved.manualToll!==undefined && !otherInput.parentElement.hidden){
+
+      otherInput.value=saved.manualToll;
+      updateTollLabel();
+    }
+    render();
+  }
+  return {setPlan,actualSpend,getBudget,restoreBudget};
 }

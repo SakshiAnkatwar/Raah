@@ -1,6 +1,8 @@
+import os
+from travel_tools import current_weather, travel_ai
 import json
 import math
-import os
+import re
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +14,6 @@ from threading import BoundedSemaphore, Lock
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit, parse_qs
 from urllib.request import Request, urlopen
-from travel_tools import current_weather, travel_ai
 from heritage import HERITAGE, HERITAGE_BY_NAME, REGIONAL_DETOURS, heritage_name
 
 PUBLIC = Path(__file__).resolve().parent / "public"
@@ -693,8 +694,81 @@ def search_heritage(query):
     if exact:
         return [heritage_result(exact)]
     words = query.casefold().split()
-    return [heritage_result(entry) for entry in HERITAGE
-            if all(word in (entry[0] + " " + entry[7]).casefold() for word in words)][:20]
+    choices = [*HERITAGE, *[(*entry, None) for entry in CITY_PLACES],
+               *[(*entry, None, None) for entry in LOCAL_PLACES],
+               *[(*entry, "Landmark", None, None) for entry in PLACES]]
+    return [heritage_result(entry) for entry in choices
+            if all(word in (entry[0] + " " + (entry[7] or "")).casefold() for word in words)][:20]
+
+
+def intelligence_points(raw, minimum, maximum):
+    points = json.loads(raw)
+    if not isinstance(points, list) or not minimum <= len(points) <= maximum:
+        raise ValueError("Choose a valid map location.")
+    for point in points:
+        if (not isinstance(point, list) or len(point) != 2 or
+                any(type(value) not in (int, float) for value in point) or
+                not -180 <= point[0] <= 180 or not -90 <= point[1] <= 90):
+            raise ValueError("Choose a valid map location.")
+    return points
+
+
+def recommend_stops(samples, existing, interest, limit):
+    keywords = {
+        "nature": r"lake|garden|dam|scenic|sanctuary|reservoir|waterfall|nature",
+        "heritage": r"fort|palace|museum|heritage|caves|historic|mahal|baori",
+        "spiritual": r"temple|mandir|jyotirlinga|pilgrimage|shrine|masjid",
+    }
+    if interest not in {*keywords, "all"} or limit not in (30, 60, 120):
+        raise ValueError("Choose a travel interest and visit length.")
+    catalogue = [*HERITAGE, *[(*entry, None) for entry in CITY_PLACES],
+                 *[(*entry, None, None) for entry in LOCAL_PLACES],
+                 *[(*entry, "Landmark", None, None) for entry in PLACES]]
+    seen, rated = set(), []
+    for entry in catalogue:
+        place = heritage_result(entry)
+        name, point = place["name"], place["point"]
+        if name in seen or place["visit"] > limit:
+            continue
+        seen.add(name)
+        if interest != "all" and not re.search(keywords[interest], f'{name} {place["type"]}', re.I):
+            continue
+        if any(distance(point, other) < .35 for other in existing):
+            continue
+        gap = min(distance(point, sample) for sample in samples)
+        if gap <= 18:
+            rated.append((entry[4] - gap * 3, {**place, "km": round(gap, 1)}))
+    rated.sort(key=lambda pair: pair[0], reverse=True)
+    return [place for _, place in rated[:6]]
+
+
+def optimize_stops(points, mode):
+    if mode not in TRAVEL_MODES:
+        raise ValueError("Choose a road mode.")
+    end = len(points) - 1
+    current = tuple(range(len(points)))
+    remaining = list(range(1, end))
+    greedy = [0]
+    while remaining:
+        next_stop = min(remaining, key=lambda index: distance(points[greedy[-1]], points[index]))
+        remaining.remove(next_stop)
+        greedy.append(next_stop)
+    greedy.append(end)
+    reverse = (0, *reversed(current[1:-1]), end)
+    candidates = list(dict.fromkeys((current, tuple(greedy), reverse)))
+
+    def measure(order):
+        try:
+            return trip_minutes(road([points[index] for index in order], mode))
+        except (OSError, ValueError, KeyError):
+            if order == current:
+                raise
+            return math.inf
+
+    with ThreadPoolExecutor(max_workers=len(candidates)) as pool:
+        times = list(pool.map(measure, candidates))
+    best = min(range(len(times)), key=times.__getitem__)
+    return {"order": candidates[best][1:-1], "savedMinutes": times[0] - times[best]}
 
 
 def route_heritage(raw_points):
@@ -749,8 +823,7 @@ def route_amenities(raw_points):
                 not -180 <= point[0] <= 180 or not -90 <= point[1] <= 90):
             raise ValueError("Choose a route with valid map coordinates.")
 
-    terms = ('["amenity"="hospital"]["name"]',
-             '["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]',
+    terms = ('["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]',
              '["tourism"~"^(hotel|guest_house|hostel|motel|resort)$"]["name"]')
     statements = []
     for term in terms:
@@ -783,7 +856,7 @@ def route_amenities(raw_points):
         name = tags.get("name", "").strip()
         amenity = tags.get("amenity")
         tourism = tags.get("tourism")
-        kind = amenity if amenity in restaurants or amenity == "hospital" else tourism if tourism in stays else None
+        kind = amenity if amenity in restaurants else tourism if tourism in stays else None
         key = (item["type"], item["id"])
         if not name or not kind or key in known:
             continue
@@ -794,7 +867,7 @@ def route_amenities(raw_points):
         gap, nearby = min((distance(point, probe), index) for index, probe in enumerate(points))
         if gap > 2.4:
             continue
-        group = "health" if kind == "hospital" else "food" if kind in restaurants else "stay"
+        group = "food" if kind in restaurants else "stay"
         buckets.setdefault((group, nearby), []).append((gap, {
             "name": name, "point": point, "type": kind.replace("_", " "), "group": group,
             "cuisine": tags.get("cuisine", "").replace(";", ", "),
@@ -902,12 +975,22 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
+        if parsed.path == "/api/features":
+            return self.send_json(200, {"assistant":bool(os.getenv("OPENAI_API_KEY"))})
         if parsed.path == "/api/weather":
             point = parse_qs(parsed.query).get("point", [""])[0]
             try:
                 if not point or len(point) > 100:
                     raise ValueError("Choose a mapped destination.")
-                return self.send_json(200, current_weather(point))
+                try:
+                    result = current_weather(point)
+                except (OSError,KeyError):
+                    lon,lat=intelligence_points("["+point+"]",1,1)[0]
+                    w=get_json(f"https://wttr.in/{lat:.2f},{lon:.2f}?format=j1",6,1)
+                    obs=w["current_condition"][0]
+                    days=w["weather"][:3]
+                    result={"provider":"wttr.in","current":{"temperature_2m":float(obs["temp_C"]),"description":obs["weatherDesc"][0]["value"]},"daily":{"time":[d["date"] for d in days],"temperature_2m_max":[float(d["maxtempC"]) for d in days],"temperature_2m_min":[float(d["mintempC"]) for d in days]}}
+                return self.send_json(200, result)
             except ValueError:
                 return self.send_json(400, {"error": "Choose a destination with valid coordinates."})
             except (OSError, KeyError):
@@ -917,7 +1000,7 @@ class Handler(SimpleHTTPRequestHandler):
             if "q" in params:
                 query = params["q"][0].strip()
                 if not query or len(query) > 100:
-                    return self.send_json(400, {"error": "Enter a temple or fort name."})
+                    return self.send_json(400, {"error": "Enter a place name."})
                 return self.send_json(200, {"places": search_heritage(query)})
             if params.get("catalog") == ["1"]:
                 return self.send_json(200, {"places": [heritage_result(entry) for entry in HERITAGE
@@ -949,6 +1032,25 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(400, {"error": str(error)})
             except (OSError, KeyError):
                 return self.send_json(502, {"error": "Nearby listings are temporarily unavailable."})
+        if parsed.path in {"/api/recommendations", "/api/optimize-stops"}:
+            params = parse_qs(parsed.query)
+            try:
+                raw = params.get("points", [""])[0]
+                if len(parsed.query) > 8500:
+                    raise ValueError("Request is too long.")
+                if parsed.path == "/api/recommendations":
+                    samples = intelligence_points(raw, 1, 100)
+                    stops = intelligence_points(params.get("stops", [""])[0], 2, 10)
+                    interest = params.get("interest", [""])[0]
+                    limit = int(params.get("minutes", ["0"])[0])
+                    result = {"places": recommend_stops(samples, stops, interest, limit)}
+                else:
+                    result = optimize_stops(intelligence_points(raw, 4, 10), params.get("travelMode", [""])[0])
+                return self.send_json(200, result)
+            except (ValueError, RecursionError):
+                return self.send_json(400, {"error": "Check the map points and travel preferences."})
+            except (OSError, KeyError):
+                return self.send_json(502, {"error": "Raah could not reach the routing provider. Try again."})
         if parsed.path == "/api/paths":
             params = parse_qs(parsed.query)
             try:
@@ -1004,5 +1106,4 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "3000"))
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT","3000"))), Handler).serve_forever()
