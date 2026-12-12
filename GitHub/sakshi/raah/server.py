@@ -1,4 +1,5 @@
 import os
+import gzip
 from travel_tools import current_weather, travel_ai
 import json
 import math
@@ -136,6 +137,15 @@ def nominatim_geocode(query):
 
 
 def geocode(query):
+    point = re.fullmatch(r"(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)",query.strip())
+    if point:
+        lat,lon=map(float, point.groups())
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError("Check latitude and longitude.")
+        return "Map location", (lon, lat)
+    centers={"nagpur": ("Nagpur",NAGPUR_CENTER), "pune":("Pune",PUNE_CENTER)}
+    if query.strip().casefold() in centers:
+        return centers[query.strip().casefold()]
     heritage = heritage_name(query)
     if heritage:
         return heritage[0], (heritage[1], heritage[2])
@@ -871,6 +881,9 @@ def route_amenities(raw_points):
         buckets.setdefault((group, nearby), []).append((gap, {
             "name": name, "point": point, "type": kind.replace("_", " "), "group": group,
             "cuisine": tags.get("cuisine", "").replace(";", ", "),
+            "address": ", ".join(str(tags[k]) for k in ("addr:street","addr:suburb","addr:city") if tags.get(k)),
+            "hours": tags.get("opening_hours",""),
+            "phone": tags.get("contact:phone") or tags.get("phone",""),
         }))
     for bucket in buckets.values():
         bucket.sort(key=lambda row: row[0])
@@ -920,9 +933,17 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(PUBLIC), **kwargs)
 
     def end_headers(self):
-        if urlsplit(self.path).path in {"/", "/index.html", "/voice-guide.js"}:
-            self.send_header("Cache-Control", "no-cache")
+        resource = urlsplit(self.path).path
+        if resource.startswith("/api/"):
+            self.send_header("Cache-Control", "no-store")
+        elif resource.endswith((".woff2",".webp",".jpg",".png")):
+            self.send_header("Cache-Control","public, max-age=86400")
+        else:
+            self.send_header("Cache-Control","no-cache")
         super().end_headers()
+
+    def log_request(self, code="-", size="-"):
+        self.log_message("%s %s %s",self.command,urlsplit(self.path).path,code)
 
     def do_POST(self):
         path = urlsplit(self.path).path
@@ -1098,9 +1119,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json(status, data)
 
     def send_json(self, status, data):
-        body = json.dumps(data).encode()
+        body = json.dumps(data,separators=(",",":")).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if len(body)>2048 and "gzip" in self.headers.get("Accept-Encoding",""):
+            body=gzip.compress(body,compresslevel=4)
+            self.send_header("Content-Encoding","gzip")
+        self.send_header("Vary","Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

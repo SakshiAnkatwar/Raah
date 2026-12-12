@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <title>Raah | Road Trip Planner for India</title>
 <meta name="description" content="Compare routes across India, discover sightseeing stops, plan your timetable and estimate trip costs with Raah.">
 <link rel="canonical" href="https://raah-uu0q.onrender.com/">
@@ -120,11 +122,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 @media(max-width:850px){.fields{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.fields .vehicle{grid-column:1}.fields .submit{grid-column:2/-1}}
 @media(max-width:650px){.fields{grid-template-columns:minmax(0,1fr) auto}.fields .submit,.fields .vehicle{grid-column:1/-1}}
 </style>
-<link rel="stylesheet" href="/dashboard.css?v=green12">
-<script src="/leaflet.js"></script>
-<script src="/voice-guide.js?v=20261209-route-names"></script>
-<script src="/trip-brief.js?v=manual3"></script>
-<script src="/travel-intelligence.js"></script>
+<link rel="stylesheet" href="/dashboard.css?v=journey14">
 </head>
 <body>
 <header><div class="wrap">
@@ -132,7 +130,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 <nav class="site-nav" aria-label="Raah navigation">
 <a class="jump" href="#planner">Planner</a>
 <a class="jump" id="trip-link" href="#route">Route</a>
-<a class="jump" href="#discover">Discover</a>
+
 <a class="jump" href="#analytics">Analytics</a>
 <a class="jump" id="saved-link" href="#saved">Saved trips</a>
 </nav>
@@ -145,17 +143,21 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 <h1>Take the road<br><em>worth stopping for.</em></h1>
 <p>Compare routes, find places to stop and estimate what your trip will cost.</p>
 </div>
-<figure><img src="/hills.webp" alt="A winding road through the green hills of Kerala" fetchpriority="high"></figure>
+<figure><img src="/hills.webp" srcset="/hills-small.webp 720w, /hills.webp 1250w" sizes="(max-width: 760px) 94vw, (max-width: 1200px) 50vw, 600px" alt="A winding road through the green hills of Kerala" fetchpriority="high"></figure>
 </section>
 <form id="planner">
 <div class="fields">
-<label>Starting point<input id="pickup" name="pickup" placeholder="Enter starting point" required maxlength="140"></label>
+<div class="origin"><div class="origin-bar"><label for="pickup">Starting point</label>
+<button id="locate" type="button" aria-label="Use current location" title="Use current location">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4"/></svg>Locate me</button></div>
+<input id="pickup" name="pickup" placeholder="Enter starting point" required maxlength="140"></div>
 <button type="button" class="swap" id="swap" aria-label="Swap starting spot and destination">⇄</button>
 <label>Destination<input id="destination" name="destination" placeholder="Enter destination" required maxlength="140"></label>
 <div class="vehicle"><label for="travel-mode">Travel by</label>
 <select id="travel-mode" name="travelMode"><option value="car">Car</option><option value="bus">Bus</option><option value="coach">Private travels (coach)</option><option value="train">Train</option><option value="motorcycle">Motorcycle</option><option value="bicycle">Bicycle</option><option value="walking">Walking</option></select></div>
 <button class="submit" type="submit">Plan my trip</button>
 </div>
+<p id="geo-note" role="status" class="note" hidden></p>
 <details class="trip-options" id="trip-options"><summary>Trip options</summary>
 <div class="preferences">
 <fieldset class="options"><legend>Trip style</legend>
@@ -175,30 +177,11 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 </form>
 
 </div>
-<section class="discover" id="discover" data-page="discover" aria-labelledby="destinations-heading" hidden>
-<div class="destination-column">
-<h2 id="destinations-heading" tabindex="-1">Featured destinations</h2>
-<p>Choose a route to fill the planner and compare your options.</p>
-<ul class="destination-list">
-<li><button type="button" data-from="New Delhi" data-to="Jaipur"><strong>Jaipur</strong><span>From New Delhi · Forts and old-city stops</span><span class="route-arrow" aria-hidden="true">↗</span></button></li>
-<li><button type="button" data-from="Mumbai" data-to="Pune"><strong>Pune</strong><span>From Mumbai · A drive through the ghats</span><span class="route-arrow" aria-hidden="true">↗</span></button></li>
-<li><button type="button" data-from="Bengaluru" data-to="Mysuru"><strong>Mysuru</strong><span>From Bengaluru · Palaces and heritage stops</span><span class="route-arrow" aria-hidden="true">↗</span></button></li>
-</ul>
-</div>
-<aside class="detour" aria-labelledby="detour-heading">
-<svg viewBox="0 0 160 80" width="160" height="80" class="detour-art" fill="none" aria-hidden="true">
-  <path d="M4 65 53 16 76 40 95 23 150 65M37 32l16 12 12-13M84 34l11 8 11-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M18 72h45c19 0 14-20 32-20h38" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/><circle cx="138" cy="52" r="4" fill="currentColor"/>
-</svg>
-<h2 id="detour-heading">Discover hidden places</h2>
-<h3>Chand Baori, Abhaneri</h3>
-<p>Add this historic stepwell to a Delhi–Jaipur trip. Raah will include the detour and a 40-minute visit in your timetable.</p>
-<button type="button" data-from="New Delhi" data-to="Jaipur" data-stop="Chand Baori">Plan via Chand Baori <span aria-hidden="true">↗</span></button>
-</aside>
-</section>
 <section data-page="saved" id="saved-trips" hidden>
 <div class="page-head"><h1>Saved trips</h1><a class="action" href="#planner">Plan a trip →</a></div>
-<p class="page-note">Your routes are stored in this browser on this device.</p>
+<p class="page-note">Your trips stay in this browser. To move them to another device, export a backup and import it there.</p>
+<div class="map-controls"><button type="button" id="export-all">Export trips</button><button type="button" id="import-all">Import trips</button><input type="file" accept=".json,application/json" id="backup-file" hidden></div>
+<p class="note">Backups include locations and budgets. Keep the file private.</p><p id="backup-status" role="status"></p>
 <div id="saved-trip-list"></div><p class="note" id="saved-trip-note" role="status">Trips are saved in this browser.</p>
 </section>
 <p id="status" role="status" aria-live="polite"></p>
@@ -219,7 +202,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 <button data-panel="forecast">Weather</button>
 <button data-panel="nearby-places" data-group="food">Restaurants</button>
 <button data-panel="nearby-places" data-group="stay">Stays</button>
-<button data-panel="trip-brief">Budget</button>
+<button data-panel="trip-brief">Budget</button><button id="jump-ai" data-panel="travel-ai" hidden>AI itinerary</button>
 </div>
 <p class="note" id="departure-summary"></p>
 <div class="metrics" id="metrics"></div>
@@ -250,7 +233,7 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 <button type="button" id="refresh-weather">Refresh weather</button></div>
 </section>
 <section class="intelligence-panel" aria-labelledby="smart-heading">
-<h3 id="smart-heading">Discover stops</h3>
+<h3 id="smart-heading">Suggested stops</h3>
 <div class="smart-controls">
 <label>Travel interests<select id="smart-interest"><option value="all">Any interest</option><option value="heritage">History &amp; culture</option><option value="nature">Nature &amp; scenery</option><option value="spiritual">Temples &amp; pilgrimage</option></select></label>
 <label>Time per stop<select id="smart-time"><option value="30">Up to 30 minutes</option><option value="60" selected>Up to 60 minutes</option><option value="120">Up to 2 hours</option></select></label>
@@ -359,10 +342,45 @@ form,.schedule,.route-map{box-shadow:0 8px 24px #315d4a0e}
 <div id="analytics-log"></div><a class="action" href="#planner">Plan a trip →</a>
 </section>
 </main>
-<footer><div class="wrap"><div class="credits"><a href="#planner">Back to planner ↑</a></div>Routing and map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via OSRM and Valhalla. Location data also from <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a>. Place details from <a href="https://en.wikipedia.org/">Wikipedia</a>.</div></footer>
+<footer><div class="wrap"><div class="credits"><span>Designed &amp; built by Sakshi Ankatwar</span><a href="#planner">Back to planner ↑</a></div>Routing and map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via OSRM and Valhalla. Location data also from <a href="https://open-meteo.com/en/docs/geocoding-api">GeoNames via Open-Meteo</a>. Place details from <a href="https://en.wikipedia.org/">Wikipedia</a>.</div></footer>
+<script src="/leaflet.js"></script>
+<script src="/voice-guide.js?v=20261209-route-names"></script>
+<script src="/trip-brief.js?v=manual3"></script>
+<script src="/travel-intelligence.js"></script>
 <script>
 const form = document.querySelector('form');
 const from = document.querySelector('#pickup');
+const locButton=document.querySelector('#locate'),geoNote=document.querySelector('#geo-note');
+let geoSeq=0;
+function geoMessage(message){
+  geoNote.hidden=!message;
+  geoNote.textContent=message;
+}
+function cancelLocation(){
+  geoSeq++;
+  locButton.disabled=false;
+  geoMessage('');
+}
+from.addEventListener('input',cancelLocation);
+document.querySelector('#swap').addEventListener('click',cancelLocation);
+locButton.onclick=()=>{
+  const seq=++geoSeq;
+  if(!navigator.geolocation){geoMessage('Location is unavailable. Enter a starting point manually.');return;}
+  locButton.disabled=true;
+  geoMessage('Finding your location…');
+  navigator.geolocation.getCurrentPosition(({coords})=>{
+    if(seq!==geoSeq)return;
+    locButton.disabled=false;
+    const point=coords.latitude.toFixed(3)+', '+coords.longitude.toFixed(3);
+    from.value=point;
+    from.dispatchEvent(new Event('input',{bubbles:true}));
+    geoMessage('Approximate location added. Planning uses these coordinates. Saved trips and shared links include them. Edit the starting point to use a city instead.');
+  },error=>{
+    if(seq!==geoSeq)return;
+    locButton.disabled=false;
+    geoMessage(error.code===1?'Location access is off. Allow it in site settings or enter a starting point.':'Could not locate you. Try again or enter your starting point.');
+  },{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+};
 const to = document.querySelector('#destination');
 const statusLine = document.querySelector('#status');
 const results = document.querySelector('#results');
@@ -861,6 +879,9 @@ function addNearbyStop(place, coordinates, status = nearbyStatus) {
   statusLine.textContent = place.name + ' added. Check your visit time under Trip options, then select Plan my trip.';
 }
 
+function nearDistance([x,y],[lon,lat]) {
+  return 111.195*Math.hypot((x-lon)*Math.cos(lat*Math.PI/180),y-lat);
+}
 async function loadNearbyPlaces() {
   if (!nearbyRoute || nearbyLoaded || nearbyRequest) return;
   const geometry = nearbyRoute.geometry;
@@ -887,6 +908,7 @@ async function loadNearbyPlaces() {
       })};
     });
     if (nearbyRequest !== request) return;
+    if(!data.places.length) throw new Error('No places');
     nearbyLoaded = true;
     nearbyStatus.textContent = 'Mapped listings near your destination or route. Confirm hours and availability with the business.';
     nearbyList.replaceChildren(...[['food','Restaurants & cafés'],['stay','Hotels & stays']].map(([group,title]) => {
@@ -894,7 +916,7 @@ async function loadNearbyPlaces() {
       section.dataset.kind = group;
       section.append(node('h4',title));
       const places = data.places.filter(place => place.group === group)
-        .sort((a,b) => closestRouteIndex(coordinates,a.point) - closestRouteIndex(coordinates,b.point));
+        .sort((a,b) => nearDistance(a.point,samples[0])-nearDistance(b.point,samples[0]));
       if (!places.length) section.append(node('p','No nearby listings found in the sections checked.','note'));
       for (const place of places) {
         const row = node('article','','nearby-card');
@@ -912,7 +934,17 @@ async function loadNearbyPlaces() {
           actions.append(show);
         }
         actions.append(add,mapLink);
-        row.append(node('strong',place.name),node('p',place.type + (place.cuisine ? ' · ' + place.cuisine : '')),actions);
+        const km=nearDistance(place.point,samples[0]);
+        row.append(node('strong',place.name),node('p',place.type + (place.cuisine ? ' · ' + place.cuisine : '')));
+        row.append(node('p',km.toFixed(1)+' km from destination · straight line','note'));
+        if(place.address) row.append(node('p',place.address));
+        if(place.hours) row.append(node('p','Listed hours: '+place.hours));
+        if(place.phone && /^[+0-9 ()-]{7,22}$/.test(place.phone)){
+          const call=node('a','Call '+place.phone);
+          call.href='tel:'+place.phone.replace(/[^+0-9]/g,'');
+          actions.append(call);
+        }
+        row.append(actions);
         section.append(row);
       }
       return section;
@@ -1116,6 +1148,7 @@ function showMap(geometry, stops) {
   pathButton.hidden = !available || alternatePaths.length > 0;
   pinButton.hidden = !available;
   document.querySelector('#map-message').hidden = available;
+  if(!available) document.querySelector('#map-tile-status').hidden=true;
   if (!available) return;
   if (!routeMap) {
     routeMap = L.map(canvas, {scrollWheelZoom:false});
@@ -1136,6 +1169,7 @@ function showMap(geometry, stops) {
       tile.referrerPolicy = 'strict-origin-when-cross-origin';
       tile.onload = () => { tile.dataset.mapLoaded = 'true'; done(null,tile); };
       tile.onerror = () => {
+        tile.dataset.failed='true';
         tile.style.visibility = 'hidden';
         done(new Error('Tile unavailable'),tile);
       };
@@ -1143,7 +1177,10 @@ function showMap(geometry, stops) {
       return tile;
     };
     tiles.on('loading',() => {tileStatus.hidden = true;});
-    tiles.on('load',() => {tileStatus.hidden = !canvas.querySelector('img.leaflet-tile:not([data-map-loaded])');});
+    tiles.on('load',()=>{
+      const layer=tiles.getContainer();
+      tileStatus.hidden=!layer?.querySelector('img[data-failed]') || !!layer.querySelector('img[data-map-loaded]');
+    });
     tiles.addTo(routeMap);
     document.querySelector('#retry-map').addEventListener('click',() => tiles.redraw());
     routeLayers = L.layerGroup().addTo(routeMap);
@@ -1288,7 +1325,8 @@ function setupAssistant(){
       aiForm.elements.prompt.focus();
       return;
     }
-    const {data,budget} = active;
+    const {data} = active;
+    const budget = '';
     const context = [
       data.stops.filter(stop => !stop.routingOnly).map(stop => stop.name).join(' → '),
       'Mode: ' + data.travelMode,
@@ -1313,9 +1351,15 @@ function setupAssistant(){
       answer.hidden = false;
       aiStatus.textContent = 'AI-generated suggestions. Check bookings, opening hours and road conditions.';
     } catch (error) {
-      if (aiRequest === request) aiStatus.textContent = error.name === 'TimeoutError' ?
-        'AI took too long. Please retry.' : error instanceof SyntaxError ?
-          'AI is temporarily unavailable. Please retry.' : error.message;
+      if(aiRequest!==request)return;
+      aiStatus.textContent='AI is unavailable right now. Here’s a route summary from your planner. You can retry AI later.';
+      const route=active.data;
+      const summary=route.stops.filter(stop=>!stop.routingOnly).map((stop,i)=>
+        (i+1)+'. '+stop.name+(stop.visit?' · visit '+duration(stop.visit):''));
+      answer.textContent=['Planner summary · no AI response',...summary,
+        route.scheduled?'Check operator departure times.':route.km+' km · '+duration(route.drive)+' travel time',
+        'Review the timetable and budget before leaving.'].join('\n');
+      answer.hidden=false;
     } finally {
       if (aiRequest === request) {
         aiRequest = undefined;
@@ -1325,7 +1369,7 @@ function setupAssistant(){
   });
 
 
-  fetch('/api/features').then(r=>r.json()).then(config=>{document.querySelector('#travel-ai').hidden=!config.assistant;}).catch(()=>{});
+  fetch('/api/features').then(r=>r.json()).then(config=>{document.querySelector('#jump-ai').hidden=document.querySelector('#travel-ai').hidden=!config.assistant;}).catch(()=>{});
   return data=>{
     if(active?.data!==data){
       aiRequest?.abort();
@@ -1441,7 +1485,7 @@ function showPlan(data, departure, deadline) {
   showMap(data.geometry, stops);
 }
 let pending;
-const pages = {planner:'Planner',route:'Route',discover:'Discover',analytics:'Analytics',saved:'Saved trips'};
+const pages = {planner:'Planner',route:'Route',analytics:'Analytics',saved:'Saved trips'};
 const aliases = {results:'route','travel-dashboard':'analytics','saved-trips':'saved'};
 const pageKey = () => {
   const key = location.hash.slice(1);
@@ -1507,6 +1551,7 @@ document.addEventListener('click',event => {
 });
 function openTrip(trip, selectedPath = trip.selectedPath ?? trip.path ?? -1, restore = false) {
   const now = new Date();
+  cancelLocation();
   from.value = trip.pickup;
   to.value = trip.destination;
   travelSelect.value = trip.mode;
@@ -1575,6 +1620,7 @@ document.querySelector('#share-trip').addEventListener('click', async () => {
     status.textContent = 'This trip has details that cannot be shared as a link. Use Copy itinerary in Trip brief.';
     return;
   }
+  if([trip.pickup,trip.destination].some(x=>/^-?\d+\.\d+,/.test(x)) && !confirm('This trip link includes your approximate coordinates. Copy the link?')) return;
   const path = trip === lastTrip ? chosenPath : -1;
   const url = new URL(location.href);
   url.hash = 'trip=' + encodeURIComponent(JSON.stringify({trip,path}));
@@ -1589,23 +1635,49 @@ document.querySelector('#share-trip').addEventListener('click', async () => {
     status.textContent = 'Copy the selected link to share these route details.';
   }
 });
-document.querySelectorAll('#discover [data-from]').forEach(button=>button.onclick=()=>{
-  go('planner');
-  from.value=button.dataset.from;
-  to.value=button.dataset.to;
-  travelSelect.value='car';
-  stopFields.replaceChildren();
-  customStops.checked=Boolean(button.dataset.stop);
-  if(customStops.checked) addStopField(button.dataset.stop,40);
-  tripOptions.open=customStops.checked;
-  refreshStopEditor();
-  updateOptions();
-  form.scrollIntoView({block:'center'});
-});
 function readSavedTrips() {
   const trips = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
   return Array.isArray(trips) ? trips.filter(trip=>trip && Object.hasOwn(travelModes,trip.mode) && Array.isArray(trip.stops) && trip.stops.every(Array.isArray)) : [];
 }
+const backupFile=document.querySelector('#backup-file');
+const backupStatus=document.querySelector('#backup-status');
+document.querySelector('#export-all').onclick=()=>{
+  try {
+    const trips=readSavedTrips();
+    const a=document.createElement('a');
+    const url=URL.createObjectURL(new Blob([JSON.stringify({format:'raah-v1',trips})],{type:'application/json'}));
+    a.download='Raah-trips-'+new Date().toISOString().slice(0,10)+'.json';
+    a.href=url;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    backupStatus.textContent='Backup created for '+trips.length+' saved trip(s).';
+  }catch{backupStatus.textContent='Could not export trips. Check browser storage.';}
+};
+document.querySelector('#import-all').onclick=()=>backupFile.click();
+backupFile.onchange=async()=>{
+  const file=backupFile.files?.[0];
+  if(!file)return;
+  try{
+    if(file.size>8000000)throw Error();
+    const bundle=JSON.parse(await file.text());
+    if(bundle.format!=='raah-v1'||!Array.isArray(bundle.trips)||bundle.trips.length>5000)throw Error();
+    const trips=readSavedTrips();
+    const seen=new Set(trips.map(t=>JSON.stringify(t)));
+    const add=[];
+    for(const t of bundle.trips){
+      if(!validTrip(t) || (t.itinerary!=null && typeof t.itinerary!=='string') ||
+        (t.selectedPath!=null && (!Number.isInteger(t.selectedPath)||t.selectedPath< -1||t.selectedPath>10)) ||
+        (t.budget!=null && (typeof t.budget!=='object'||Array.isArray(t.budget)||Object.values(t.budget).some(v=>typeof v!=='string'||v.length>100))))throw Error();
+      const key=JSON.stringify(t);
+      if(!seen.has(key)){add.push(t);seen.add(key);}
+    }
+    if(add.length)localStorage.setItem(storageKey,JSON.stringify([...add,...trips]));
+    renderSavedTrips();
+    backupStatus.textContent=add.length?'Imported '+add.length+' trip(s). Existing trips were kept.':'No new trips found.';
+  }catch{backupStatus.textContent='Import failed. Check that this is a Raah JSON backup and browser storage has space.';}
+  finally{backupFile.value='';}
+};
+
 function renderSavedTrips() {
   let trips;
   try {
@@ -1614,6 +1686,7 @@ function renderSavedTrips() {
     savedTripNote.textContent = 'Saved trips are unavailable in this browser.';
     return;
   }
+  document.querySelector('#export-all').disabled=!trips.length;
   savedTripList.replaceChildren(...trips.map((trip,index) => {
     const title = trip.pickup + ' → ' + trip.destination;
     const row = node('div','','saved-row');
@@ -1690,6 +1763,7 @@ document.querySelector('#save-trip').addEventListener('click', () => {
   }
 });
 async function plan(preferredPath = -1, successMessage = '', savedBudget = null) {
+  cancelLocation();
   const startedOn = pageKey();
   lastTrip = undefined;
   try { history.replaceState({...history.state,raahTrip:null},''); } catch {}
